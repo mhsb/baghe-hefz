@@ -374,6 +374,12 @@ main{position:relative;z-index:0}
 .wd-model{font-family:var(--quran);font-size:2.2rem;text-align:center;background:#fff;border-radius:14px;padding:4px;box-shadow:0 0 0 2px #e2b678}
 .wd-msg.warn{color:#9a5b00;font-size:.95rem}
 
+.wd-mine{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));z-index:4;background:linear-gradient(135deg,#f2b134,#e8832a);color:#fff;font-weight:800;font-size:1.1rem;padding:12px 22px;border-radius:99px;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.wd-mine[hidden],.wd-hand[hidden]{display:none}
+.wd-hand{position:absolute;left:12px;right:12px;top:calc(104px + env(safe-area-inset-top));z-index:4;text-align:center;font-weight:800;color:#5a3a00;background:#ffe9a8;border-radius:14px;padding:6px 10px;box-shadow:0 3px 0 #e0b64a;pointer-events:none}
+.wd-cross.hit:before,.wd-cross.hit:after{background:#ffd23c}
+.wd-letters{display:flex;flex-wrap:wrap;gap:6px}.wd-lt{background:#fff;border-radius:10px;padding:0 10px;font-family:var(--quran);font-size:1.5rem;box-shadow:0 0 0 2px #c9c9d2}.wd-lt small{font-family:var(--ui);font-size:.7rem;margin-inline-start:4px;color:var(--muted)}
+
 [hidden]{display:none!important}
 </style>
 </head>
@@ -1659,9 +1665,9 @@ window.addEventListener('resize', () => { if (R().name === 'run') rnSize(); });
    که آیه با خط مصحف روی چهار دیوارش حک شده. بافت دیوار فقط برای طبقه‌های نزدیک ساخته می‌شود تا حافظه پر نشود.
    ذخیره: P().wd = { b: [{ s: سوره, x, y: مرکز روی زمین, n: شمار آیه‌های ساخته‌شده }] } — طبقهٔ صفر همان بسم‌الله است. */
 const W_LIM = 76, W_BW = 10, W_GAP = 20, EYE = 1.6, PR = .35;
-const W_PLAZA = { x: 0, y: 0 };
+const W_PLAZA = { x: 0, y: 0 }, W_MINE = { x: 32, y: 0 };
 const WD = { loop: false, cv: null, W: 0, H: 0, gl: null, pl: { x: 2, z: 5, h: 0, vy: 0, yaw: .38, pit: -.05, mv: 0 }, keys: {}, ptr: new Map(), mvec: { x: 0, y: 0 }, jump: false,
-  t: 0, last: 0, parts: [], anim: null, cine: null, ret: 0, tb: null, near: null, tip: 0, floors: new Map(), eye: null, look: null, trunks: new Set(), stat: null, fontOK: false, tex: {}, lodT: 0 };
+  t: 0, last: 0, parts: [], anim: null, cine: null, ret: 0, tb: null, near: null, tip: 0, floors: new Map(), ores: [], loose: [], hand: null, aim: null, oreDirty: true, atlas: null, shake: 0, eye: null, look: null, trunks: new Set(), stat: null, fontOK: false, tex: {}, lodT: 0 };
 
 const wdData = () => { const p = P(); if (!p.wd) p.wd = { b: [] }; return p.wd; };
 const wdB = s => wdData().b.find(b => b.s === s);
@@ -1675,7 +1681,7 @@ function wdSpot(s) {                                   // نزدیک‌ترین 
   for (let r = 22; r <= 100; r += 3) for (let k = 0; k < 18; k++) {
     const an = s * 0.7 + k * Math.PI / 9, x = Math.round(Math.cos(an) * r), y = Math.round(Math.sin(an) * r);
     if (Math.abs(x) > W_LIM - 10 || Math.abs(y) > W_LIM - 10) continue;
-    if (Math.hypot(x - W_PLAZA.x, y - W_PLAZA.y) < 18) continue;
+    if (Math.hypot(x - W_PLAZA.x, y - W_PLAZA.y) < 18 || Math.hypot(x - W_MINE.x, y - W_MINE.y) < 20) continue;
     if (bs.every(b => Math.hypot(b.x - x, b.y - y) >= W_GAP)) return { x, y };
   }
   return null;
@@ -1684,6 +1690,7 @@ function wdBlocked(x, z) {
   if (Math.abs(x) > W_LIM || Math.abs(z) > W_LIM) return true;
   for (const b of wdData().b) if (Math.abs(x - b.x) < 5 + PR && Math.abs(z - b.y) < 5 + PR) return true;
   for (const t of wdTables()) if (Math.abs(x - t.x) < 1 + PR && Math.abs(z - t.y) < 1 + PR) return true;
+  for (const o of WD.ores) if (!o.gone && Math.abs(x - o.x) < .5 + PR && Math.abs(z - o.z) < .5 + PR) return true;
   const cx = Math.round(x), cz = Math.round(z);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (WD.trunks.has((cx + i) + ',' + (cz + j)) && Math.abs(x - cx - i) < .5 + PR && Math.abs(z - cz - j) < .5 + PR) return true;
   return false;
@@ -1691,7 +1698,7 @@ function wdBlocked(x, z) {
 const wdHash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7 + 17.3) * 43758.5453; return v - Math.floor(v); };
 function wdTreeAt(x, y) {
   if (wdHash(x, y) > .016) return false;
-  if (Math.hypot(x - W_PLAZA.x, y - W_PLAZA.y) < 10) return false;
+  if (Math.hypot(x - W_PLAZA.x, y - W_PLAZA.y) < 10 || (Math.abs(x - W_MINE.x) < 11 && Math.abs(y - W_MINE.y) < 11)) return false;
   for (const b of wdData().b) if (Math.abs(x - b.x) < 9 && Math.abs(y - b.y) < 9) return false;
   for (const t of wdTables()) if (Math.abs(x - t.x) < 4 && Math.abs(y - t.y) < 4) return false;
   return true;
@@ -1768,7 +1775,8 @@ function wdStatic() {
   if (WD.stat) gl.deleteBuffer(WD.stat.b);
   const L = W_LIM + 1;
   wdBoxV(a, -L, -.5, -L, L, 0, L, [.42, .78, .38], 'top');                      // زمین (هر خانه یک مکعب)
-  wdBoxV(a, -6, 0, -6, 6, .02, 6, [.9, .86, .72], 'top');                         // میدان سنگفرش
+  wdBoxV(a, -6, 0, -6, 6, .02, 6, [.9, .86, .72], 'top');
+  wdBoxV(a, W_MINE.x - 8, 0, W_MINE.y - 8, W_MINE.x + 8, .02, W_MINE.y + 8, [.5, .52, .58], 'top');        // کف معدن                         // میدان سنگفرش
   for (const t of wdTables()) {
     const x = t.x, z = t.y, wood = [.75, .52, .28];
     if (t.k === 'work') {                                                          // کارگاه: پایهٔ سنگی، سندان و ابزار
@@ -1848,6 +1856,7 @@ function wdDraw(dt) {
   const I = [1, 1, 1], Z0 = [0, 0, 0], W = WD.tex.white, BL = WD.tex.block;
   wdDrawV(g, WD.clouds, BL, Z0, I, [1, 1, 1]);
   wdDrawV(g, WD.stat, BL, Z0, I, I);
+  if (WD.oreV && WD.atlas) wdDrawV(g, WD.oreV, WD.atlas.tex, Z0, I, I);
   for (const b of wdData().b) {
     const bt = wdTint(b), top = wdTopGeo(), an = WD.anim && WD.anim.b === b ? WD.anim : null, far = Math.hypot(WD.eye[0] - b.x, WD.eye[2] - b.y) > 120;
     if (far && !an) continue;
@@ -1875,6 +1884,7 @@ function wdDraw(dt) {
   const f = [WD.look[0] - WD.eye[0], 0, WD.look[2] - WD.eye[2]], fl = Math.hypot(f[0], f[2]) || 1, r = [-f[2] / fl, 0, f[0] / fl], a = [], tq = (x, y, z, s, c) => { const u = [r[0] * s, s, r[2] * s]; [[0, -1], [1, 0], [0, 1], [0, -1], [0, 1], [-1, 0]].forEach(([i, j]) => a.push(x + r[0] * s * i, y + s * j, z + r[2] * s * i, 0, 0, c[0], c[1], c[2])); };
   for (const q of WD.parts) tq(q.x, q.y, q.z, .22, q.c);
   for (const t of wdTables()) tq(t.x, 3 + Math.sin(WD.t * 3 + t.x) * .3, t.y, .55, WD.near === t ? [1, 1, .4] : t.k === 'work' ? [.72, .5, 1] : [1, .72, .2]);
+  tq(W_MINE.x, 4 + Math.sin(WD.t * 3) * .3, W_MINE.y, .6, [1, .6, .15]);
   if (a.length) { gl.bindBuffer(gl.ARRAY_BUFFER, WD.dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); wdDrawV(g, { b: WD.dyn, n: a.length / 8 }, W, Z0, I, I, .15); }
 }
 function wdBurst(b, i) {                                  // انفجار رنگی زیر برج + موج ضربه روی زمین
@@ -1891,13 +1901,16 @@ function wdUpdate(dt) {
   if (!busy) {
     p.yaw += tn * 1.9 * dt;
     const l = Math.hypot(fw, st); if (l > 1) { fw /= l; st /= l; }
-    const sp = (K.Shift ? 8 : 5) * dt, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), dx = (-sn * fw + cs * st) * sp, dz = (-cs * fw - sn * st) * sp;
+    const run = (K.Shift || Math.hypot(WD.mvec.x, WD.mvec.y) > .93) && l > 0;
+    if (WD.hand && (run || WD.jump || K[' '] || p.h > .05)) wdScatter();
+    const sp = (run ? 8 : WD.hand ? 3.2 : 5) * dt, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), dx = (-sn * fw + cs * st) * sp, dz = (-cs * fw - sn * st) * sp;
     if (dx && !wdBlocked(p.x + dx, p.z)) p.x += dx; if (dz && !wdBlocked(p.x, p.z + dz)) p.z += dz;
     p.mv = l;
     if ((WD.jump || K[' ']) && p.h <= 0) p.vy = 7.6; WD.jump = false;
   }
   p.vy -= 22 * dt; p.h = Math.max(0, p.h + p.vy * dt); if (p.h === 0 && p.vy < 0) p.vy = 0;
   if (wdBlocked(p.x, p.z)) for (let r = 1; r < 14; r++) { let ok = false; for (let q = 0; q < 8 && !ok; q++) { const nx = p.x + Math.cos(q * .785) * r, nz = p.z + Math.sin(q * .785) * r; if (!wdBlocked(nx, nz)) { p.x = nx; p.z = nz; ok = true; } } if (ok) break; }
+  wdMineTick(dt);
   if (WD.cine && WD.t > WD.cine.until) { WD.cine = null; WD.ret = 1.2; p.vy = 7.6; }
   if (WD.ret > 0) WD.ret -= dt;
   let near = null, bd = 4; for (const t of wdTables()) { const d = Math.hypot(t.x - p.x, t.y - p.z); if (d < bd) { bd = d; near = t; } }
@@ -1913,6 +1926,7 @@ function wdFrame(ts) {
   wdUpdate(dt); wdDraw(dt); requestAnimationFrame(wdFrame);
 }
 function wdFree() {
+  try { wdDeposit(false); } catch (e) { }
   WD.loop = false; try { const gl = WD.gl && WD.gl.gl; if (gl) { const e = gl.getExtension('WEBGL_lose_context'); e && e.loseContext(); } } catch (e) { }
   WD.gl = null; WD.floors.clear(); WD.tex = {}; WD.stat = null; WD.eye = null; WD.tb = null; WD.keys = {}; WD.ptr.clear(); WD.mvec = { x: 0, y: 0 };
 }
@@ -1926,6 +1940,101 @@ const wdActBtn = () => {
 };
 const wdInfo = () => { const e = $('#wdInfo'); if (e) { const n = wdData().b.length; e.textContent = n ? `🏛️ ${fa(n)} برج` : '🏛️ شهر حروف'; } };
 const wdTip = t => { const e = $('#wdTip'); if (!e) return; e.textContent = t || ''; e.hidden = !t; };
+
+/* ---------- معدن حروف ----------
+   ۴۹ سنگ حرف‌دار روی کف معدن. سنگ ساده یک حرف می‌دهد (مستقیم در کوله، امن). سنگ طلایی یک «گروه حروفِ چسبیده» می‌دهد:
+   گروه شکننده است و باید آرام (بدون پرش و دویدن) به کارگاه برده شود؛ وگرنه می‌شکند و حرف‌ها روی زمین پخش می‌شوند
+   (با راه‌رفتن روی آن‌ها دوباره جمع می‌شوند). تحویل سالم یک ⭐ جایزه دارد. سنگ‌ها بعد از چند ثانیه دوباره پر می‌شوند. */
+const wdL = () => { const d = wdData(); if (!d.L) d.L = {}; return d.L; };
+const wdLsum = () => Object.values(wdL()).reduce((a, b) => a + b, 0);
+function wdMissingWords() {                              // کلمه‌هایی که برای ساختن‌های فعلی هنوز مکعبشان را نداری
+  const out = [], inv = wdInv();
+  for (const tg of wdTargets().slice(0, 3)) { const want = wdWordsOf(tg.s, tg.a), need = wdNeed(want); for (const w in need) if ((inv[w] || 0) < need[w]) out.push(w); }
+  return out;
+}
+function wdRoll(o) {
+  const miss = wdMissingWords(), learnedW = [];
+  const L = wdL(); let units = [];
+  miss.forEach(w => wdUnits(w).forEach(u => units.push(u)));
+  const rnd = () => { const ks = Object.keys(P().ay); if (!ks.length) return 'ا'; const [s, a] = pick(ks).split(':').map(Number); return pick(wdUnits(pick(words(s, a)))); };
+  if (Math.random() < .3 && miss.length) {                                          // سنگ طلایی: بخشی از یک کلمهٔ لازم
+    const cand = miss.filter(w => wdUnits(w).length >= 2); if (cand.length) {
+      const u = wdUnits(pick(cand)), n = Math.min(u.length, 2 + (Math.random() < .5 ? 1 : 0)), st = Math.random() * (u.length - n + 1) | 0;
+      o.k = 'c'; o.u = u.slice(st, st + n); o.gone = false; return;
+    }
+  }
+  o.k = 's'; o.u = [Math.random() < .7 && units.length ? pick(units) : rnd()]; o.gone = false;
+}
+function wdOresInit() {
+  WD.ores = []; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const o = { x: W_MINE.x + i * 2, z: W_MINE.y + j * 2, t: 0 }; wdRoll(o); WD.ores.push(o); }
+  WD.oreDirty = true;
+}
+function wdCell(txt, kind) {                             // خانهٔ حرف در اطلس بافت (۱۲×۱۲ خانهٔ ۶۴ پیکسلی)
+  let A = WD.atlas; const gl = WD.gl.gl;
+  if (!A) { const cv = document.createElement('canvas'); cv.width = cv.height = 768; A = WD.atlas = { cv, c: cv.getContext('2d'), map: new Map(), tex: wdTexCanvas(WD.gl, cv, false), dirty: false }; }
+  const key = txt + '|' + kind; let cell = A.map.get(key);
+  if (!cell) {
+    if (A.map.size >= 140) { A.map.clear(); A.c.clearRect(0, 0, 768, 768); }
+    const i = A.map.size, x = (i % 12) * 64, y = (i / 12 | 0) * 64, c = A.c, gold = kind === 'c';
+    c.fillStyle = gold ? '#e9b949' : '#8b909b'; c.fillRect(x, y, 64, 64); c.strokeStyle = gold ? '#a67a14' : '#5d626d'; c.lineWidth = 4; c.strokeRect(x + 2, y + 2, 60, 60);
+    c.fillStyle = gold ? '#3b2a05' : '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; let fs = 44; c.font = `${fs}px "Scheherazade New",serif`;
+    while (c.measureText(txt).width > 52 && fs > 16) { fs -= 3; c.font = `${fs}px "Scheherazade New",serif`; }
+    c.fillText(txt, x + 32, y + 36); cell = { u0: (x + 2) / 768, u1: (x + 62) / 768, v0: 1 - (y + 62) / 768, v1: 1 - (y + 2) / 768 }; A.map.set(key, cell); A.dirty = true;
+  }
+  return cell;
+}
+function wdOreGeo() {
+  const g = WD.gl, gl = g.gl, a = [];
+  const box = (cx, cz, y0, y1, hw, cell) => {
+    const q = (f, ps) => { const s = SHADE[f], uv = [[cell.u0, cell.v0], [cell.u1, cell.v0], [cell.u1, cell.v1], [cell.u0, cell.v1]]; [0, 1, 2, 0, 2, 3].forEach(i => a.push(ps[i][0], ps[i][1], ps[i][2], uv[i][0], uv[i][1], s, s, s)); };
+    const x0 = cx - hw, x1 = cx + hw, z0 = cz - hw, z1 = cz + hw;
+    q('top', [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]); q('pz', [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]); q('nz', [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]);
+    q('px', [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]); q('nx', [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]);
+  };
+  for (const o of WD.ores) if (!o.gone) box(o.x, o.z, 0, 1, .5, wdCell(o.u.join(''), o.k));
+  for (const l of WD.loose) box(l.x, l.z, .15, .65, .25, wdCell(l.u, 's'));
+  if (WD.oreV) gl.deleteBuffer(WD.oreV.b);
+  WD.oreV = a.length ? wdVBO(g, a) : null;
+  if (WD.atlas && WD.atlas.dirty) { gl.bindTexture(gl.TEXTURE_2D, WD.atlas.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, WD.atlas.cv); WD.atlas.dirty = false; }
+  WD.oreDirty = false;
+}
+function wdAim() {                                       // پرتو از چشم به سمت نگاه: نزدیک‌ترین سنگِ در دسترس
+  const p = WD.pl, cp = Math.cos(p.pit), dx = -Math.sin(p.yaw) * cp, dy = Math.sin(p.pit), dz = -Math.cos(p.yaw) * cp, ey = p.h + EYE;
+  for (let s = .3; s < 4.6; s += .15) {
+    const x = p.x + dx * s, y = ey + dy * s, z = p.z + dz * s; if (y < 0) break;
+    for (const o of WD.ores) if (!o.gone && y < 1 && Math.abs(x - o.x) < .5 && Math.abs(z - o.z) < .5) return o;
+  }
+  return null;
+}
+function wdHandUI() { const e = $('#wdHand'); if (!e) return; e.hidden = !WD.hand; if (WD.hand) e.textContent = `🫧 ${WD.hand.u.join(' ')} — آرام راه برو! (نه بدو، نه بپر)`; }
+function wdMineNow() {
+  const o = WD.aim; if (!o || o.gone || WD.tb || WD.cine) return;
+  if (o.k === 'c' && WD.hand) { toast('دستت پر است. اول گروه حروف را به کارگاه 🔨 ببر'); return; }
+  const L = wdL(); o.gone = true; o.t = 14 + Math.random() * 10; WD.oreDirty = true;
+  const cols = o.k === 'c' ? [[1, .8, .2], [1, .95, .6]] : [[.6, .62, .68], [.9, .9, .95]];
+  for (let k = 0; k < 24; k++) WD.parts.push({ x: o.x + (Math.random() - .5), y: .3 + Math.random() * .8, z: o.z + (Math.random() - .5), vx: (Math.random() - .5) * 6, vy: 2 + Math.random() * 5, vz: (Math.random() - .5) * 6, l: .8, c: cols[k % 2] });
+  if (o.k === 'c') { WD.hand = { u: o.u.slice() }; chime('good'); toast('گروه حروف چسبیده! شکننده است: آرام ببرش کارگاه 🔨'); wdHandUI(); }
+  else { L[o.u[0]] = Math.min(99, (L[o.u[0]] || 0) + 1); save(); chime('good'); toast(`حرف «${o.u[0]}» به کوله اضافه شد 🎒`); }
+}
+function wdScatter() {                                   // گروه شکننده می‌شکند: حرف‌ها پخش می‌شوند و با راه‌رفتن روی آن‌ها دوباره جمع می‌شوند
+  const h = WD.hand, p = WD.pl; if (!h) return; WD.hand = null;
+  h.u.forEach((u, i) => { for (let tryN = 0; tryN < 12; tryN++) { const an = Math.random() * 6.3, r = 1.2 + Math.random() * 2.2, x = p.x + Math.cos(an) * r, z = p.z + Math.sin(an) * r; if (!wdBlocked(x, z)) { WD.loose.push({ x, z, u }); break; } } });
+  for (let k = 0; k < 30; k++) WD.parts.push({ x: p.x + (Math.random() - .5) * 2, y: .3, z: p.z + (Math.random() - .5) * 2, vx: (Math.random() - .5) * 5, vy: 2 + Math.random() * 3, vz: (Math.random() - .5) * 5, l: .9, c: [1, .8, .3] });
+  WD.oreDirty = true; chime('bad'); toast('گروه حروف شکست! حرف‌ها پخش شدند؛ برو و جمعشان کن'); wdHandUI();
+}
+function wdMineTick(dt) {
+  const p = WD.pl;
+  for (const o of WD.ores) if (o.gone && (o.t -= dt) <= 0) { wdRoll(o); WD.oreDirty = true; }
+  if (WD.loose.length) { const L = wdL(), keep = []; for (const l of WD.loose) { if (Math.hypot(l.x - p.x, l.z - p.z) < 1.3) { L[l.u] = Math.min(99, (L[l.u] || 0) + 1); WD.oreDirty = true; chime('good'); save(); } else keep.push(l); } WD.loose = keep; }
+  WD.aim = WD.tb || WD.cine ? null : wdAim();
+  const b = $('#wdMine'), cr = $('.wd-cross'); if (b) b.hidden = !WD.aim; if (cr) cr.classList.toggle('hit', !!WD.aim);
+  if (b && WD.aim) b.textContent = WD.aim.k === 'c' ? '⛏️ بکن (گروه چسبیده)' : '⛏️ بکن';
+  if (WD.oreDirty) wdOreGeo();
+}
+function wdDeposit(bonus) {                              // تحویل گروه حروف در کارگاه (یا هنگام خروج)
+  const h = WD.hand; if (!h) return; const L = wdL(); h.u.forEach(u => L[u] = Math.min(99, (L[u] || 0) + 1)); WD.hand = null;
+  if (bonus) { P().stars += 1; toast('گروه حروف سالم رسید ⭐ +۱'); chime('big'); } save(); wdHandUI();
+}
 
 /* ---------- ساخت (پایان میز) ---------- */
 function wdAnimAudio(a) { stopAudio(); (a.i === 0 ? playBism(a.b.s) : playAyah(a.b.s, a.i)).catch(() => { }); }
@@ -1965,16 +2074,23 @@ const wdTgLabel = t => `${byId[t.s].fa} · ${t.a === 0 ? 'بسم‌الله' : '
 /* ---------- کارگاه ---------- */
 function wdWork() {
   stopAudio(); WD.keys = {}; WD.mvec = { x: 0, y: 0 };
+  wdDeposit(true);
   const tg = wdTargets();
   if (!tg.length) { WD.tb = { msg: 'هنوز چیزی برای ساختن نداری. آیهٔ اول یک سوره را حفظ کن، یا آیهٔ بعدیِ یکی از برج‌هایت را.', learn: { s: PATH.find(s => !learned(s, 1)) || PATH[0], a: 1 } }; }
   else WD.tb = { k: 'work', tgs: tg, tg: tg[0], word: null };
   wdOv(); wdActBtn();
 }
-function wdWorkStart(w) {                                // شروع ساخت یک مکعب: حرف‌ها را به‌ترتیب بچین
-  const units = wdUnits(w), have = new Set(units), pool = [];
-  shuffle(SUR.flatMap(x => x.v.flatMap(v => v[0].split(' ').flatMap(wdUnits)))).forEach(u => { if (!have.has(u) && !pool.includes(u) && pool.length < 4) pool.push(u); });
-  const tiles = shuffle([...units, ...pool.slice(0, Math.max(2, Math.min(4, units.length)))]).map((u, id) => ({ id, u, used: -1 }));
-  Object.assign(WD.tb, { word: w, units, tiles, slots: units.map(() => -1), bad: null });
+function wdLettersMissing(units) {                      // حرف‌هایی از کلمه که در کوله نداری
+  const L = wdL(), need = {}; units.forEach(u => need[u] = (need[u] || 0) + 1); const out = [];
+  for (const u in need) for (let i = (L[u] || 0); i < need[u]; i++) out.push(u); return out;
+}
+function wdWorkStart(w) {                                // شروع ساخت یک مکعب: حرف‌های کوله را به‌ترتیب بچین
+  const units = wdUnits(w), miss = wdLettersMissing(units);
+  if (miss.length) { Object.assign(WD.tb, { word: null, warn: `حرف کم داری: ${miss.join(' ')} — برو معدن ⛏️ (در 🧭 «معدن» را بزن)` }); return; }
+  const L = wdL(), need = wdNeed(units), tiles = [];
+  units.forEach(u => tiles.push(u));                                                    // اول حرف‌های لازم
+  Object.keys(L).forEach(u => { let extra = Math.min(L[u], 3) - (need[u] || 0); while (extra-- > 0 && tiles.length < units.length + 8) tiles.push(u); });
+  Object.assign(WD.tb, { word: w, units, warn: '', tiles: shuffle(tiles).map((u, id) => ({ id, u, used: -1 })), slots: units.map(() => -1), bad: null });
 }
 function wdWorkHTML(t) {
   const tg = t.tgs.map((x, i) => `<button class="wd-chip" data-act="wkTg" data-i="${i}" ${x === t.tg ? 'aria-pressed="true"' : ''}>${esc(wdTgLabel(x))}</button>`).join('');
@@ -1982,7 +2098,7 @@ function wdWorkHTML(t) {
   if (!t.word) {
     const want = wdWordsOf(t.tg.s, t.tg.a), need = wdNeed(want), inv = wdInv(), uniq = [...new Set(want)];
     const btns = uniq.map(w => { const h = inv[w] || 0, ok = h >= need[w]; return `<button class="wd-wc${ok ? ' ok' : ''}" data-act="wkWord" data-w="${esc(w)}"><span class="q">${esc(w)}</span><small>${ok ? '✓ آماده' : `${fa(h)} از ${fa(need[w])}`} · ${wdSturdy(w) ? '🛡️ محکم' : '🫧 شکننده'}</small></button>`; }).join('');
-    return `<div class="wd-card-box">${head}<div class="wd-pick">${tg}</div><p class="wd-sub">برای هر کلمه یک مکعب ۲×۲×۲ بساز: روی کلمه بزن و حرف‌هایش را به‌ترتیب بچین. بعد روی میز آیه‌سازی از حفظ بچینشان.</p><div class="wd-words">${btns}</div></div>`;
+    return `<div class="wd-card-box">${head}<div class="wd-pick">${tg}</div><p class="wd-sub">برای هر کلمه یک مکعب ۲×۲×۲ بساز: روی کلمه بزن و حرف‌هایش را از کوله 🎒 به‌ترتیب بچین. بعد روی میز آیه‌سازی از حفظ بچینشان.</p>${t.warn ? `<p class="wd-msg warn">${esc(t.warn)}</p>` : ''}<div class="wd-words">${btns}</div></div>`;
   }
   const slots = t.slots.map((id, i) => id < 0 ? '<span class="wd-slot"></span>' : `<button class="wd-slot full${t.bad && t.bad.includes(i) ? ' bad' : ''}" data-act="wkSlot" data-i="${i}">${esc(t.tiles[id].u)}</button>`).join('');
   const tiles = t.tiles.map(x => x.used < 0 ? `<button class="wd-w" data-act="wkTile" data-id="${x.id}">${esc(x.u)}</button>` : '<span class="wd-w gone"></span>').join('');
@@ -1993,12 +2109,12 @@ function wdWorkCheck() {
   const t = WD.tb; if (t.slots.some(i => i < 0)) return;
   const bad = []; t.slots.forEach((id, i) => { if (t.tiles[id].u !== t.units[i]) bad.push(i); });
   if (bad.length) { t.bad = bad; wdOv(); chime('bad'); setTimeout(() => { if (WD.tb !== t) return; bad.forEach(i => { t.tiles[t.slots[i]].used = -1; t.slots[i] = -1; }); t.bad = null; wdOv(); }, 650); return; }
-  const w = t.word, inv = wdInv(); inv[w] = Math.min(99, (inv[w] || 0) + 1); save(); chime('big');
+  const w = t.word, inv = wdInv(), L = wdL(); t.units.forEach(u => { L[u] = (L[u] || 1) - 1; if (L[u] <= 0) delete L[u]; }); inv[w] = Math.min(99, (inv[w] || 0) + 1); save(); chime('big');
   toast(`مکعب «${w}» ساخته شد ${wdSturdy(w) ? '🛡️ محکم' : '🫧 شکننده'}`); t.word = null; wdOv();
 }
 function wdInvView() {
   const inv = wdInv(), ks = Object.keys(inv).filter(k => inv[k] > 0), o = $('#wdOv'); WD.tb = { msg: '' }; o.hidden = false;
-  o.innerHTML = `<div class="wd-card-box"><div class="wd-h"><b>🎒 انبار مکعب‌ها</b><button class="x" data-act="wdClose" aria-label="بستن">✕</button></div>${ks.length ? `<div class="wd-words">${ks.map(k => `<div class="wd-wc ok"><span class="q">${esc(k)}</span><small>× ${fa(inv[k])} · ${wdSturdy(k) ? '🛡️ محکم' : '🫧 شکننده'}</small></div>`).join('')}</div>` : '<p class="wd-msg">انبارت خالی است. در کارگاه 🔨 مکعب کلمه بساز.</p>'}</div>`;
+  o.innerHTML = `<div class="wd-card-box"><div class="wd-h"><b>🎒 کوله و انبار</b><button class="x" data-act="wdClose" aria-label="بستن">✕</button></div>${Object.keys(wdL()).length ? `<p class="wd-sub">حرف‌های کوله:</p><div class="wd-letters">${Object.keys(wdL()).map(u => `<span class="wd-lt">${esc(u)}<small>${fa(wdL()[u])}</small></span>`).join('')}</div>` : '<p class="wd-sub">کوله خالی است؛ در معدن ⛏️ حرف بکن.</p>'}${ks.length ? `<p class="wd-sub">مکعب‌های کلمه:</p><div class="wd-words">${ks.map(k => `<div class="wd-wc ok"><span class="q">${esc(k)}</span><small>× ${fa(inv[k])} · ${wdSturdy(k) ? '🛡️ محکم' : '🫧 شکننده'}</small></div>`).join('')}</div>` : '<p class="wd-msg">هنوز مکعب کلمه‌ای نساخته‌ای. در کارگاه 🔨 بساز.</p>'}</div>`;
 }
 
 /* ---------- میز آیه‌سازی (رابط) ---------- */
@@ -2053,11 +2169,11 @@ function wdCheck() {
 function wdTowers() {
   const o = $('#wdOv'), bs = wdData().b; WD.tb = { msg: '' }; o.hidden = false;
   o.innerHTML = `<div class="wd-card-box"><div class="wd-h"><b>برج‌ها</b><button class="x" data-act="wdClose" aria-label="بستن">✕</button></div><div class="wd-pick">
-    <button class="wd-chip" data-act="wdGo" data-s="0">🧱 میدان</button>${bs.map(b => `<button class="wd-chip" data-act="wdGo" data-s="${b.s}">${esc(byId[b.s].fa)} — ${fa(b.n)} آیه</button>`).join('')}</div></div>`;
+    <button class="wd-chip" data-act="wdGo" data-s="0">🧱 میدان</button><button class="wd-chip" data-act="wdGo" data-s="-1">⛏️ معدن</button>${bs.map(b => `<button class="wd-chip" data-act="wdGo" data-s="${b.s}">${esc(byId[b.s].fa)} — ${fa(b.n)} آیه</button>`).join('')}</div></div>`;
 }
 const wdGo = s => {
   const p = WD.pl; WD.tb = null; wdOv();
-  if (!s) { p.x = 2; p.z = 5; p.yaw = .38; } else { const b = wdB(s); if (b) { p.x = b.x + 6.5; p.z = b.y + 9; p.yaw = Math.atan2(p.x - (b.x + 8), p.z - (b.y + 8)) + Math.PI; } }
+  if (s < 0) { p.x = W_MINE.x - 10; p.z = W_MINE.y; p.yaw = -Math.PI / 2; } else if (!s) { p.x = 2; p.z = 5; p.yaw = .38; } else { const b = wdB(s); if (b) { p.x = b.x + 6.5; p.z = b.y + 9; p.yaw = Math.atan2(p.x - (b.x + 8), p.z - (b.y + 8)) + Math.PI; } }
   WD.eye = null; wdActBtn();
 };
 
@@ -2065,7 +2181,7 @@ const wdGo = s => {
 VIEW.world = () => `<div class="wd" id="wd">
   <div class="rn-top"><button class="x" data-act="wdQuit" aria-label="خروج">✕</button><b class="rn-pill" id="wdInfo"></b><span></span><button class="wd-b" data-act="wdInv" aria-label="انبار">🎒</button><button class="wd-b" data-act="wdTowers" aria-label="برج‌ها">🧭</button></div>
   <div class="rn-stage wd-stage" id="wdStage"><canvas id="wdcv" aria-label="شهر حروف"></canvas><i class="wd-cross" aria-hidden="true"></i><div id="wdTip" class="wd-tip" hidden></div><i id="wdJs" class="wd-js" hidden><u></u></i>
-    <button id="wdJump" class="wd-jump" data-act="wdJump" aria-label="پرش">⤒</button><button id="wdAct" class="wd-act" data-act="wdAct" hidden></button><div id="wdOv" class="wd-ov" hidden></div></div></div>`;
+    <div id="wdHand" class="wd-hand" hidden></div><button id="wdMine" class="wd-mine" data-act="wdMine" hidden></button><button id="wdJump" class="wd-jump" data-act="wdJump" aria-label="پرش">⤒</button><button id="wdAct" class="wd-act" data-act="wdAct" hidden></button><div id="wdOv" class="wd-ov" hidden></div></div></div>`;
 VIEW.world_after = () => {
   WD.cv = $('#wdcv'); wdSize(); wdInfo(); WD.tb = null; WD.near = null; WD.cine = null; WD.anim = null;
   try { WD.gl = wdGLInit(WD.cv); } catch (e) { WD.gl = null; }
@@ -2073,7 +2189,7 @@ VIEW.world_after = () => {
   const g = WD.gl, gl = g.gl; WD.tex = { block: wdTexCanvas(g, wdBlockTex(), true) }; WD.dyn = gl.createBuffer();
   const wc = document.createElement('canvas'); wc.width = wc.height = 2; wc.getContext('2d').fillStyle = '#fff'; wc.getContext('2d').fillRect(0, 0, 2, 2); WD.tex.white = wdTexCanvas(g, wc, false);
   gl.bindTexture(gl.TEXTURE_2D, WD.tex.block); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-  wdStatic(); WD.fontOK = false;
+  WD.ores = []; WD.loose = []; WD.atlas = null; WD.oreV = null; WD.hand = null; wdStatic(); WD.fontOK = false; wdOresInit();
   (document.fonts && document.fonts.load ? document.fonts.load('30px "Scheherazade New"').catch(() => { }) : Promise.resolve()).then(() => { WD.fontOK = true; });
   if (!WD.loop) { WD.loop = true; WD.last = 0; requestAnimationFrame(wdFrame); }
   if (!WD.tip) { WD.tip = 1; wdTip('چپ صفحه را بکش تا راه بروی، راست را بکش تا نگاه کنی. اول به کارگاه 🔨 برو و مکعب کلمه بساز'); setTimeout(() => wdTip(''), 7000); }
@@ -2089,7 +2205,7 @@ VIEW.world_after = () => {
     if (q.role === 'look') { WD.pl.yaw -= (e.clientX - q.lx) * .006; WD.pl.pit = Math.max(-1.3, Math.min(1.3, WD.pl.pit - (e.clientY - q.ly) * .006)); q.lx = e.clientX; q.ly = e.clientY; }
     else { let dx = e.clientX - q.x0, dy = e.clientY - q.y0; const l = Math.hypot(dx, dy), m = 46; if (l > m) { dx *= m / l; dy *= m / l; } WD.mvec = { x: Math.abs(dx) < 6 ? 0 : dx / m, y: Math.abs(dy) < 6 ? 0 : dy / m }; const k = js.firstChild; k.style.transform = `translate(${dx}px,${dy}px)`; }
   });
-  const end = e => { const q = WD.ptr.get(e.pointerId); if (!q) return; WD.ptr.delete(e.pointerId); if (q.role === 'move') { WD.mvec = { x: 0, y: 0 }; js.hidden = true; js.firstChild.style.transform = ''; } };
+  const end = e => { const q = WD.ptr.get(e.pointerId); if (!q) return; if (q.role === 'look' && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) < 8 && WD.aim) wdMineNow(); WD.ptr.delete(e.pointerId); if (q.role === 'move') { WD.mvec = { x: 0, y: 0 }; js.hidden = true; js.firstChild.style.transform = ''; } };
   st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
 };
 window.addEventListener('resize', () => { if (R().name === 'world') wdSize(); });
@@ -2097,7 +2213,8 @@ window.addEventListener('keydown', e => {
   if (R().name !== 'world') return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
   WD.keys[k] = true; if (e.shiftKey) WD.keys.Shift = true;
-  if ((k === 'e' || k === 'Enter') && WD.near && !WD.tb && !WD.cine) { wdOpen(WD.near); e.preventDefault(); }
+  if ((k === 'f' || k === 'e' || k === 'Enter') && WD.aim && !WD.tb && !WD.cine) { wdMineNow(); e.preventDefault(); }
+  else if ((k === 'e' || k === 'Enter') && WD.near && !WD.tb && !WD.cine) { wdOpen(WD.near); e.preventDefault(); }
   if (k === 'Escape') { WD.tb = null; wdOv(); wdActBtn(); }
 });
 window.addEventListener('keyup', e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; WD.keys[k] = false; if (k === 'Shift') WD.keys.Shift = false; });
@@ -2251,7 +2368,8 @@ function advance() {
   draw();
 }
 function cleanWd(w) {
-  const out = { b: [], inv: {} }; if (!w) return out;
+  const out = { b: [], inv: {}, L: {} }; if (!w) return out;
+  if (w.L && typeof w.L === 'object') for (const k in w.L) { const c = Math.min(99, Math.round(+w.L[k]) || 0); if (c > 0 && k.length <= 8) out.L[k] = c; }
   if (w.inv && typeof w.inv === 'object') for (const k in w.inv) { const c = Math.min(99, Math.round(+w.inv[k]) || 0); if (c > 0 && k.length <= 40) out.inv[k] = c; }
   if (!Array.isArray(w.b)) return out;
   for (const b of w.b) { const s = +b.s; if (!byId[s] || out.b.some(x => x.s === s)) continue; const x = Math.round(+b.x), y = Math.round(+b.y);
@@ -2394,6 +2512,7 @@ const A = {
   wdClose: () => { stopAudio(); WD.tb = null; wdOv(); wdActBtn(); },
   wdSur: el => { const t = WD.tb; t.s = +el.dataset.s; wdTableInit(t); wdOv(); },
   wdInv: () => wdInvView(),
+  wdMine: () => wdMineNow(),
   wkTg: el => { const t = WD.tb; t.tg = t.tgs[+el.dataset.i]; wdOv(); },
   wkWord: el => { wdWorkStart(el.dataset.w); wdOv(); },
   wkBack: () => { WD.tb.word = null; wdOv(); },
