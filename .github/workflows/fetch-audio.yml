@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'surah = یک فایل برای هر سوره + timings.json (۳۸ فایل، پیشنهادی) | ayah = همان ۵۶۴ فایل آیه‌به‌آیه | images = ۵۶۴ تصویر آیه در پوشهٔ images'
+        description: 'surah = یک فایل برای هر سوره + timings.json (۳۸ فایل، پیشنهادی) | ayah = همان ۵۶۴ فایل آیه‌به‌آیه | images = ۵۶۴ تصویر آیه در پوشهٔ images | words = صدای تک‌تک کلمه‌ها در audio/words'
         type: choice
         default: surah
-        options: [surah, ayah, images]
+        options: [surah, ayah, images, words]
 
 permissions:
   contents: write
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install ffmpeg
-        if: ${{ inputs.mode == 'surah' }}
+        if: ${{ inputs.mode == 'surah' || inputs.mode == 'words' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
@@ -28,6 +28,8 @@ jobs:
         run: |
           if [ "${{ inputs.mode }}" = "ayah" ]; then
             python3 tools/fetch-everyayah.py --dest audio
+          elif [ "${{ inputs.mode }}" = "words" ]; then
+            python3 tools/fetch-words.py
           elif [ "${{ inputs.mode }}" = "images" ]; then
             python3 tools/fetch-everyayah.py --images
           else

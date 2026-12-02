@@ -25,6 +25,7 @@ jobs:
       - name: Get audio and images (skipped if already in the repo)
         run: |
           [ -f audio/timings.json ] || python3 tools/fetch-everyayah.py --build
+          [ -f audio/words.json ] || python3 tools/fetch-words.py || true
           [ -f images/114_5.png ] || python3 tools/fetch-everyayah.py --images
       - name: Make timings.js (for opening index.html directly from a folder)
         run: |
