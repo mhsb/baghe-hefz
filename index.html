@@ -397,6 +397,10 @@ main{position:relative;z-index:0}
 .wd-mine{transform:translateX(calc(-50% + 60px))}
 .wd-act{bottom:calc(84px + 62px + env(safe-area-inset-bottom))}
 
+.wd.map .wd-bar,.wd.map .wd-mine,.wd.map .wd-place,.wd.map .wd-act,.wd.map .wd-hand,.wd.map .wd-cross,.wd.map .wd-jump,.wd.map #wdJs{display:none!important}
+.wd-mapok{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));z-index:5;background:linear-gradient(135deg,#2f9e6b,#3bbf9a);color:#fff;font-weight:800;font-size:1.15rem;padding:14px 24px;border-radius:99px;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.wd-mapok[hidden]{display:none}
+
 [hidden]{display:none!important}
 </style>
 </head>
@@ -1753,16 +1757,16 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform sampler2D tx;uniform vec3 tint,fogc,eye;uniform float glow;varying vec2 vt;varying vec3 vc,vw;
-void main(){vec3 s=texture2D(tx,vt).rgb*vc*tint+glow;float f=clamp((length(vw-eye)-50.)/90.,0.,1.);gl_FragColor=vec4(mix(s,fogc,f),1.);}`;
+uniform sampler2D tx;uniform vec3 tint,fogc,eye;uniform float glow,fz;varying vec2 vt;varying vec3 vc,vw;
+void main(){vec3 s=texture2D(tx,vt).rgb*vc*tint+glow;float f=clamp((length(vw-eye)-50.*fz)/(90.*fz),0.,1.);gl_FragColor=vec4(mix(s,fogc,f),1.);}`;
 const SKY = [.56, .83, 1];
 function wdGLInit(cv) {
   const gl = cv.getContext('webgl', { antialias: true, alpha: false }) || cv.getContext('experimental-webgl'); if (!gl) return null;
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
-  const U = {}; ['vp', 'off', 'sc', 'eye', 'tx', 'tint', 'fogc', 'glow'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
+  const U = {}; ['vp', 'off', 'sc', 'eye', 'tx', 'tint', 'fogc', 'glow', 'fz'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
   const A = { p: gl.getAttribLocation(pr, 'p'), t: gl.getAttribLocation(pr, 't'), c: gl.getAttribLocation(pr, 'c') };
-  gl.enable(gl.DEPTH_TEST); gl.clearColor(SKY[0], SKY[1], SKY[2], 1); gl.uniform3fv(U.fogc, SKY); gl.uniform1i(U.tx, 0);
+  gl.enable(gl.DEPTH_TEST); gl.clearColor(SKY[0], SKY[1], SKY[2], 1); gl.uniform3fv(U.fogc, SKY); gl.uniform1i(U.tx, 0); gl.uniform1f(U.fz, 1);
   return { gl, U, A };
 }
 function wdTexCanvas(g, cv, rep) {
@@ -1862,7 +1866,7 @@ function wdWallGeo(fh) {                                                 // چه
 function wdTopGeo() { if (WD.tex.top) return WD.tex.top; const a = []; wdBoxV(a, -5, 0, -5, 5, 0, 5, [1, 1, 1], 'top'); return WD.tex.top = wdVBO(WD.gl, a); }
 function wdFloor(b, i) { const k = b.s + ':' + i; let f = WD.floors.get(k); if (!f) { f = { b, i, tex: null, k }; WD.floors.set(k, f); } return f; }
 function wdLod(all) {                                                       // بافت دیوار فقط برای طبقه‌های نزدیک
-  const g = WD.gl, gl = g.gl, p = WD.pl; let made = 0;
+  const g = WD.gl, gl = g.gl, p = WD.map ? { x: WD.mc.x, z: WD.mc.z } : WD.pl; let made = 0;
   for (const b of wdData().b) {
     const near = Math.hypot(p.x - b.x, p.z - b.y) < 46 || (WD.anim && WD.anim.b === b);
     for (let i = 0; i <= b.n; i++) {
@@ -1876,6 +1880,7 @@ function wdLod(all) {                                                       // �
 /* ---------- فریم ---------- */
 const wdTint = b => { const h = hueOf(b.s) / 360, f = (n, k = (n + h * 12) % 12) => .76 - .26 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return [f(0), f(8), f(4)]; };
 function wdPose() {
+  if (WD.map) return { e: [WD.mc.x, 92, WD.mc.z + 16], l: [WD.mc.x, 0, WD.mc.z] };
   const p = WD.pl, cp = Math.cos(p.pit), eye = [p.x, p.h + EYE, p.z], look = [p.x - Math.sin(p.yaw) * cp, p.h + EYE + Math.sin(p.pit), p.z - Math.cos(p.yaw) * cp];
   if (WD.cine) { const b = WD.cine.b, H = wdTotalH(b), dx = p.x - b.x, dz = p.z - b.y, l = Math.hypot(dx, dz) || 1; return { e: [b.x + dx / l * 26, H * .45 + 9, b.y + dz / l * 26], l: [b.x, H * .6 + 1, b.y] }; }
   return { e: eye, l: look };
@@ -1890,9 +1895,9 @@ function wdDraw(dt) {
   if (WD.shake > 0) { WD.shake -= dt; const s = WD.shake * .9; WD.eye[0] += (Math.random() - .5) * s; WD.eye[1] += (Math.random() - .5) * s; }
   gl.viewport(0, 0, WD.cv.width, WD.cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   const vp = m4.mul(m4.persp(1.15, WD.W / WD.H, .1, 260), m4.look(WD.eye, WD.look));
-  gl.uniformMatrix4fv(g.U.vp, false, new Float32Array(vp)); gl.uniform3fv(g.U.eye, WD.eye);
+  gl.uniformMatrix4fv(g.U.vp, false, new Float32Array(vp)); gl.uniform1f(g.U.fz, WD.map ? 3.2 : 1); gl.uniform3fv(g.U.eye, WD.eye);
   const I = [1, 1, 1], Z0 = [0, 0, 0], W = WD.tex.white, BL = WD.tex.block;
-  wdDrawV(g, WD.clouds, BL, Z0, I, [1, 1, 1]);
+  if (!WD.map) wdDrawV(g, WD.clouds, BL, Z0, I, [1, 1, 1]);
   wdDrawV(g, WD.stat, BL, Z0, I, I);
   if (WD.oreV && WD.atlas) wdDrawV(g, WD.oreV, WD.atlas.tex, Z0, I, I);
   if (WD.blkV) wdDrawV(g, WD.blkV, BL, Z0, I, I);
@@ -1902,7 +1907,7 @@ function wdDraw(dt) {
     if (pa.length) { gl.bindBuffer(gl.ARRAY_BUFFER, WD.dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pa), gl.DYNAMIC_DRAW); wdDrawV(g, { b: WD.dyn, n: pa.length / 8 }, W, Z0, I, [.5, 1, 1], .45); }
   }
   for (const b of wdData().b) {
-    const bt = wdTint(b), top = wdTopGeo(), an = WD.anim && WD.anim.b === b ? WD.anim : null, far = Math.hypot(WD.eye[0] - b.x, WD.eye[2] - b.y) > 120;
+    const bt = wdTint(b), top = wdTopGeo(), an = WD.anim && WD.anim.b === b ? WD.anim : null, far = !WD.map && Math.hypot(WD.eye[0] - b.x, WD.eye[2] - b.y) > 120;
     if (far && !an) continue;
     const ez = wdEz;
     for (let i = 0; i <= b.n; i++) {
@@ -1937,7 +1942,8 @@ function wdDraw(dt) {
   for (const t of wdTables()) tq(t.x, 3 + Math.sin(WD.t * 3 + t.x) * .3, t.y, .55, WD.near === t ? [1, 1, .4] : t.k === 'work' ? [.72, .5, 1] : [1, .72, .2]);
   tq(W_MINE.x - 17, 5 + Math.sin(WD.t * 3) * .3, W_MINE.y, .6, [1, .6, .15]);
   if (a.length) { gl.bindBuffer(gl.ARRAY_BUFFER, WD.dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); wdDrawV(g, { b: WD.dyn, n: a.length / 8 }, W, Z0, I, I, .15); }
-  if (!WD.cine) wdPickaxe(g, BL);
+  if (WD.map) wdMapDraw(g, W, Z0, I);
+  if (!WD.cine && !WD.map) wdPickaxe(g, BL);
 }
 function wdPickaxe(g, BL) {                              // کلنگ در دست: به دوربین چسبیده و هنگام ضربه تاب می‌خورد
   const gl = g.gl, e = WD.eye, F = [WD.look[0] - e[0], WD.look[1] - e[1], WD.look[2] - e[2]], fl = Math.hypot(...F) || 1; F[0] /= fl; F[1] /= fl; F[2] /= fl;
@@ -1961,7 +1967,7 @@ function wdBurst(b, i) {                                  // انفجار رنگ
   WD.shake = .7;
 }
 function wdUpdate(dt) {
-  WD.t += dt; const p = WD.pl, K = WD.keys, busy = !!WD.tb || !!WD.cine || WD.bag;
+  WD.t += dt; const p = WD.pl, K = WD.keys, busy = !!WD.tb || !!WD.cine || WD.bag || WD.map;
   let fw = 0, st = 0, tn = 0;
   if (K.w || K.ArrowUp) fw += 1; if (K.s || K.ArrowDown) fw -= 1; if (K.d) st += 1; if (K.a) st -= 1; if (K.ArrowLeft) tn += 1; if (K.ArrowRight) tn -= 1;
   fw += -WD.mvec.y; st += WD.mvec.x;
@@ -1977,7 +1983,7 @@ function wdUpdate(dt) {
   }
   { const fl = wdFloorH(p.x, p.z, p.h); p.vy -= 22 * dt; p.h += p.vy * dt; if (p.h <= fl) { p.h = fl; if (p.vy < 0) p.vy = 0; } }
   if (wdBlocked(p.x, p.z)) for (let r = 1; r < 14; r++) { let ok = false; for (let q = 0; q < 8 && !ok; q++) { const nx = p.x + Math.cos(q * .785) * r, nz = p.z + Math.sin(q * .785) * r; if (!wdBlocked(nx, nz)) { p.x = nx; p.z = nz; ok = true; } } if (ok) break; }
-  wdMineTick(dt);
+  wdMineTick(dt); wdProx(dt);
   if (WD.chain.length) { const T = wdChainTargets(), k = Math.min(1, dt * 14); WD.chain.forEach((c, i) => { c.x += (T[i][0] - c.x) * k; c.z += (T[i][1] - c.z) * k; c.y += (p.h + 1.1 - c.y) * k; }); }
   if (WD.cine && WD.t > WD.cine.until) { WD.cine = null; WD.ret = 1.2; p.vy = 7.6; }
   if (WD.ret > 0) WD.ret -= dt;
@@ -1994,6 +2000,7 @@ function wdFrame(ts) {
   wdUpdate(dt); wdDraw(dt); requestAnimationFrame(wdFrame);
 }
 function wdFree() {
+  wdProxStop(); WD.map = false; WD.px = null;
   try { const L = wdL(), inv = wdInv(); [...WD.chain.map(c => c.l), ...WD.loose.map(l => l.l)].forEach(l => L[l] = Math.min(99, (L[l] || 0) + 1)); WD.blocks.forEach(k => inv[k.w] = Math.min(99, (inv[k.w] || 0) + 1)); WD.chain = []; WD.loose = []; WD.blocks = []; save(); } catch (e) { }
   WD.loop = false; try { const gl = WD.gl && WD.gl.gl; if (gl) { const e = gl.getExtension('WEBGL_lose_context'); e && e.loseContext(); } } catch (e) { }
   WD.gl = null; WD.floors.clear(); WD.tex = {}; WD.stat = null; WD.eye = null; WD.tb = null; WD.keys = {}; WD.ptr.clear(); WD.mvec = { x: 0, y: 0 };
@@ -2126,7 +2133,7 @@ function wdOutline(a, x, y, z, w = .04) {                 // قاب نازک د�
   for (const yy of Y) for (const xx of X) wdBoxV(a, xx - w / 2, yy - w / 2, Z[0], xx + w / 2, yy + w / 2, Z[1], c);
   for (const xx of X) for (const zz of Z) wdBoxV(a, xx - w / 2, Y[0], zz - w / 2, xx + w / 2, Y[1], zz + w / 2, c);
 }
-function wdBurstAt(x, y, z, col, n = 12) { for (let k = 0; k < n; k++) WD.parts.push({ x: x + (Math.random() - .5) * .8, y: y + Math.random() * .8, z: z + (Math.random() - .5) * .8, vx: (Math.random() - .5) * 4, vy: 1 + Math.random() * 3, vz: (Math.random() - .5) * 4, l: .6, c: col }); }
+function wdBurstAt(x, y, z, col, n = 12) { WD.duck = WD.t + .6; for (let k = 0; k < n; k++) WD.parts.push({ x: x + (Math.random() - .5) * .8, y: y + Math.random() * .8, z: z + (Math.random() - .5) * .8, vx: (Math.random() - .5) * 4, vy: 1 + Math.random() * 3, vz: (Math.random() - .5) * 4, l: .6, c: col }); }
 function wdGive(ty, n) { const M = wdM(); M[ty] = Math.min(999, (M[ty] || 0) + n); wdBarRender(); }
 function wdMineNow() {
   const tg = WD.aim; if (!tg || WD.tb || WD.cine || WD.bag || WD.swing > .12) return;
@@ -2183,7 +2190,7 @@ function wdMineTick(dt) {
   const p = WD.pl, L = wdL();
   for (const o of WD.ores) if (o.gone && (o.t -= dt) <= 0) { wdRoll(o); WD.oreDirty = true; }
   if (WD.loose.length) { const keep = []; for (const l of WD.loose) { if (WD.t > (l.rd || 0) && Math.hypot(l.x - p.x, l.z - p.z) < 1.6 && Math.abs(l.y - (p.h + 1.2)) < 2) { L[l.l] = Math.min(99, (L[l.l] || 0) + 1); chime('good'); save(); wdBagRender(); } else keep.push(l); } WD.loose = keep; }
-  { const r = WD.tb || WD.cine || WD.bag ? { t: null, place: null } : wdRay(); WD.aim = r.t; WD.placeC = r.place; }
+  { const r = WD.tb || WD.cine || WD.bag || WD.map ? { t: null, place: null } : wdRay(); WD.aim = r.t; WD.placeC = r.place; }
   const b = $('#wdMine'), cr = $('.wd-cross'); if (b) { b.hidden = !WD.aim; if (WD.aim) b.textContent = '⛏️ بکن'; } const pb = $('#wdPlace'); if (pb) { pb.hidden = !WD.placeC || !((wdM()[WD.sel] || 0) > 0); } if (cr) cr.classList.toggle('hit', !!WD.aim);
   if (WD.swing > 0) WD.swing -= dt;
   if (WD.oreDirty) wdOreGeo();
@@ -2342,11 +2349,11 @@ const wdGo = s => {
 
 /* ---------- نما و ورودی ---------- */
 VIEW.world = () => `<div class="wd" id="wd">
-  <div class="rn-top"><button class="x" data-act="wdQuit" aria-label="خروج">✕</button><b class="rn-pill" id="wdInfo"></b><span></span><button class="wd-b" data-act="wdInv" aria-label="انبار">🎒</button><button class="wd-b" data-act="wdTowers" aria-label="برج‌ها">🧭</button></div>
+  <div class="rn-top"><button class="x" data-act="wdQuit" aria-label="خروج">✕</button><b class="rn-pill" id="wdInfo"></b><span></span><button class="wd-b" data-act="wdInv" aria-label="انبار">🎒</button><button class="wd-b" data-act="wdTowers" aria-label="برج‌ها">🧭</button><button class="wd-b" data-act="wdMap" aria-label="نقشه">🗺️</button><button class="wd-b" id="wdMute" data-act="wdMute" aria-label="صدا">🔊</button></div>
   <div class="rn-stage wd-stage" id="wdStage"><canvas id="wdcv" aria-label="شهر حروف"></canvas><i class="wd-cross" aria-hidden="true"></i><div id="wdTip" class="wd-tip" hidden></div><i id="wdJs" class="wd-js" hidden><u></u></i>
-    <div id="wdHand" class="wd-hand" hidden></div><div id="wdBag" class="wd-bag" hidden></div><div id="wdBar" class="wd-bar"></div><button id="wdPlace" class="wd-place" data-act="wdPlace" hidden>🧱 بگذار</button><button id="wdMine" class="wd-mine" data-act="wdMine" hidden></button><button id="wdJump" class="wd-jump" data-act="wdJump" aria-label="پرش">⤒</button><button id="wdAct" class="wd-act" data-act="wdAct" hidden></button><div id="wdOv" class="wd-ov" hidden></div></div></div>`;
+    <div id="wdHand" class="wd-hand" hidden></div><div id="wdBag" class="wd-bag" hidden></div><div id="wdBar" class="wd-bar"></div><button id="wdMapOk" class="wd-mapok" data-act="wdMapOk" hidden>✔ انتقال به اینجا</button><button id="wdPlace" class="wd-place" data-act="wdPlace" hidden>🧱 بگذار</button><button id="wdMine" class="wd-mine" data-act="wdMine" hidden></button><button id="wdJump" class="wd-jump" data-act="wdJump" aria-label="پرش">⤒</button><button id="wdAct" class="wd-act" data-act="wdAct" hidden></button><div id="wdOv" class="wd-ov" hidden></div></div></div>`;
 VIEW.world_after = () => {
-  WD.cv = $('#wdcv'); wdSize(); wdInfo(); WD.tb = null; WD.near = null; WD.cine = null; WD.anim = null;
+  WD.cv = $('#wdcv'); wdSize(); wdInfo(); WD.tb = null; WD.near = null; WD.cine = null; WD.anim = null; WD.map = false; WD.msel = null; WD.mt = null; WD.mc = { x: 0, z: 0 }; WD.px = { s: 0, cool: {}, on: false }; wdMuteUI();
   try { WD.gl = wdGLInit(WD.cv); } catch (e) { WD.gl = null; }
   if (!WD.gl) { wdTip('گوشی یا مرورگر شما WebGL را پشتیبانی نمی‌کند.'); return; }
   const g = WD.gl, gl = g.gl; WD.tex = { block: wdTexCanvas(g, wdBlockTex(), true) }; WD.dyn = gl.createBuffer();
@@ -2359,22 +2366,25 @@ VIEW.world_after = () => {
   const st = $('#wdStage'), js = $('#wdJs');
   st.addEventListener('pointerdown', e => {
     if (e.target.closest('button,.wd-ov') || WD.tb) return; const r = st.getBoundingClientRect(), x = e.clientX - r.left;
-    const role = e.pointerType === 'mouse' ? 'look' : (x < r.width / 2 ? 'move' : 'look'); WD.ptr.set(e.pointerId, { role, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY });
+    const role = WD.map ? 'pan' : e.pointerType === 'mouse' ? 'look' : (x < r.width / 2 ? 'move' : 'look'); WD.ptr.set(e.pointerId, { role, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY });
     try { st.setPointerCapture(e.pointerId); } catch (_) { }
     if (role === 'move') { js.hidden = false; js.style.left = (x - 40) + 'px'; js.style.top = (e.clientY - r.top - 40) + 'px'; }
   });
   st.addEventListener('pointermove', e => {
     const q = WD.ptr.get(e.pointerId); if (!q || WD.cine) return;
-    if (q.role === 'look') { WD.pl.yaw -= (e.clientX - q.lx) * .006; WD.pl.pit = Math.max(-1.3, Math.min(1.3, WD.pl.pit - (e.clientY - q.ly) * .006)); q.lx = e.clientX; q.ly = e.clientY; }
+    if (q.role === 'pan') { const s = 117 / WD.H; WD.mc.x = Math.max(-52, Math.min(52, WD.mc.x - (e.clientX - q.lx) * s)); WD.mc.z = Math.max(-52, Math.min(52, WD.mc.z - (e.clientY - q.ly) * s)); q.lx = e.clientX; q.ly = e.clientY; }
+    else if (q.role === 'look') { WD.pl.yaw -= (e.clientX - q.lx) * .006; WD.pl.pit = Math.max(-1.3, Math.min(1.3, WD.pl.pit - (e.clientY - q.ly) * .006)); q.lx = e.clientX; q.ly = e.clientY; }
     else { let dx = e.clientX - q.x0, dy = e.clientY - q.y0; const l = Math.hypot(dx, dy), m = 46; if (l > m) { dx *= m / l; dy *= m / l; } WD.mvec = { x: Math.abs(dx) < 6 ? 0 : dx / m, y: Math.abs(dy) < 6 ? 0 : dy / m }; const k = js.firstChild; k.style.transform = `translate(${dx}px,${dy}px)`; }
   });
-  const end = e => { const q = WD.ptr.get(e.pointerId); if (!q) return; if (q.role === 'look' && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) < 8 && WD.aim) wdMineNow(); WD.ptr.delete(e.pointerId); if (q.role === 'move') { WD.mvec = { x: 0, y: 0 }; js.hidden = true; js.firstChild.style.transform = ''; } };
+  const end = e => { const q = WD.ptr.get(e.pointerId); if (!q) return; if (q.role === 'pan' && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) < 8) wdMapTap(e.clientX, e.clientY); else if (q.role === 'look' && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) < 8 && WD.aim) wdMineNow(); WD.ptr.delete(e.pointerId); if (q.role === 'move') { WD.mvec = { x: 0, y: 0 }; js.hidden = true; js.firstChild.style.transform = ''; } };
   st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
 };
 window.addEventListener('resize', () => { if (R().name === 'world') wdSize(); });
 window.addEventListener('keydown', e => {
   if (R().name !== 'world') return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
+  if (k === 'm' && !WD.tb && !WD.cine) { wdMap(); return; }
+  if (WD.map) { if (k === 'Escape') wdMap(); return; }
   WD.keys[k] = true; if (e.shiftKey) WD.keys.Shift = true;
   if (['1', '2', '3', '4'].includes(k)) { WD.sel = +k; wdBarRender(); }
   if ((k === 'g' || k === 'q') && WD.placeC && !WD.tb && !WD.cine) { wdPlaceNow(); e.preventDefault(); }
@@ -2384,6 +2394,79 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; WD.keys[k] = false; if (k === 'Shift') WD.keys.Shift = false; });
 window.addEventListener('blur', () => { WD.keys = {}; });
+
+/* ============ فاز ۵: نقشه، جابه‌جایی برج سورهٔ کامل، صدای نزدیکی ============ */
+const W_HEAR = 10;
+const wdDone = b => b.n >= byId[b.s].v.length;
+function wdMuteUI() { const e = $('#wdMute'); if (e) e.textContent = S.set.wdMute ? '🔇' : '🔊'; }
+function wdMute() { S.set.wdMute = !S.set.wdMute; save(); wdMuteUI(); if (S.set.wdMute) wdProxStop(); wdTip(S.set.wdMute ? 'صدای نزدیکی برج‌ها خاموش شد' : 'صدای نزدیکی برج‌ها روشن شد'); setTimeout(() => wdTip(''), 2000); }
+function wdProxStop() {
+  const px = WD.px; if (!px || !px.on) { try { AU.volume = 1; } catch (e) { } return; }
+  px.on = false; px.cool[px.s] = WD.t + 30; if (px.tok === playTok) stopAudio(); try { AU.volume = 1; } catch (e) { }
+}
+async function wdProxPlay(b) {                           // از ابتدای سوره تا پایان آخرین آیهٔ ساخته‌شده
+  const px = WD.px, tok = ++playTok; px.on = true; px.s = b.s; px.tok = tok; AU.pause();
+  await loadTimings(); if (tok !== playTok) return;
+  const full = wdDone(b), sp = full ? null : tSpan(b.s, b.n), st = timings && timings.v === 2 && timings[b.s] ? timings[b.s][0] : 0;
+  const r = await playUrl(suUrl(b.s), st, sp ? sp[1] : null, tok);
+  if (tok === playTok || WD.px === px) { if (px.tok === tok) { px.on = false; px.cool[b.s] = WD.t + 30; try { AU.volume = 1; } catch (e) { } } }
+  return r;
+}
+function wdProx() {
+  const px = WD.px; if (!px) return; const p = WD.pl; let nb = null, nd = 1e9;
+  for (const b of wdData().b) { const d = Math.hypot(p.x - b.x, p.z - b.y); if (d < nd) { nd = d; nb = b; } }
+  if (!nb || nd > W_HEAR) { px.s = 0; if (px.on) wdProxStop(); return; }
+  if (WD.tb || WD.cine || WD.anim || WD.map || WD.bag || S.set.wdMute || S.set.sound === false) { if (px.on) wdProxStop(); return; }
+  if (px.on) { if (px.s !== nb.s) { wdProxStop(); return; } try { AU.volume = Math.max(.1, 1 - nd / W_HEAR) * (WD.t < (WD.duck || 0) ? .35 : 1); } catch (e) { } return; }
+  if (px.s === nb.s) return;                              // در همین ورود یک بار پخش شده
+  px.s = nb.s; if (WD.t < (px.cool[nb.s] || 0)) return;
+  wdProxPlay(nb).catch(() => { });
+}
+function wdMap() {
+  if (WD.tb || WD.cine || WD.bag) return; WD.map = !WD.map; WD.msel = null; WD.mt = null; WD.ret = .6; WD.ptr.clear(); WD.mvec = { x: 0, y: 0 }; WD.mc = { x: Math.max(-52, Math.min(52, WD.pl.x)), z: Math.max(-52, Math.min(52, WD.pl.z)) };
+  const e = $('#wd'); if (e) e.classList.toggle('map', WD.map); wdProxStop(); wdMapUI();
+  if (WD.map) { const n = wdData().b.filter(wdDone).length; wdTip(n ? 'نقشه: برجِ کامل‌شده را لمس کن تا جابه‌جایش کنی. با کشیدن، نقشه را بلغزان' : 'نقشه: هنوز سورهٔ کامل نداری. با کشیدن نقشه را بلغزان'); } else wdTip('');
+  wdActBtn();
+}
+function wdMapUI() { const b = $('#wdMapOk'); if (b) b.hidden = !(WD.map && WD.msel && WD.mt && !WD.mbad); }
+function wdMoveCheck(b, x, z) {
+  if (Math.abs(x) > W_LIM - 10 || Math.abs(z) > W_LIM - 10) return 'خیلی نزدیک لبهٔ دنیاست';
+  if (Math.hypot(x - W_PLAZA.x, z - W_PLAZA.y) < 18) return 'خیلی نزدیک میدان است';
+  if (Math.hypot(x - W_MINE.x, z - W_MINE.y) < 32) return 'خیلی نزدیک معدن است';
+  for (const o of wdData().b) if (o !== b && Math.hypot(x - o.x, z - o.y) < W_GAP) return `باید دست‌کم ${fa(W_GAP)} واحد از برج «${byId[o.s].fa}» دور باشد`;
+  for (const k of WD.bmap.keys()) { const q = k.split(',').map(Number); if ((Math.abs(q[0] - x) < 7.5 && Math.abs(q[2] - z) < 7.5) || (Math.abs(q[0] - x - 8) < 3 && Math.abs(q[2] - z - 8) < 3)) return 'بلوک‌هایی که ساخته‌ای آنجا هست'; }
+  return '';
+}
+function wdGround(cx, cy) {
+  const st = $('#wdStage'), r = st.getBoundingClientRect(), e = WD.eye, l = WD.look; let f = [l[0] - e[0], l[1] - e[1], l[2] - e[2]]; const fl = Math.hypot(...f); f = f.map(v => v / fl);
+  let rt = [-f[2], 0, f[0]]; const rl = Math.hypot(rt[0], rt[2]); rt = rt.map(v => v / rl);
+  const u = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]], th = Math.tan(.575), nx = ((cx - r.left) / r.width) * 2 - 1, ny = 1 - ((cy - r.top) / r.height) * 2;
+  const d = [f[0] + rt[0] * nx * th * (r.width / r.height) + u[0] * ny * th, f[1] + rt[1] * nx * th * (r.width / r.height) + u[1] * ny * th, f[2] + rt[2] * nx * th * (r.width / r.height) + u[2] * ny * th];
+  if (d[1] >= -.01) return null; const k = -e[1] / d[1]; return { x: e[0] + d[0] * k, z: e[2] + d[2] * k };
+}
+function wdMapTap(cx, cy) {
+  const g = wdGround(cx, cy); if (!g) return; const bs = wdData().b, hit = bs.find(b => Math.abs(g.x - b.x) < 6 && Math.abs(g.z - b.y) < 6);
+  if (hit) {
+    if (!wdDone(hit)) { wdTip(`سورهٔ ${byId[hit.s].fa} هنوز کامل نیست (${fa(hit.n)} از ${fa(byId[hit.s].v.length)} آیه)`); return; }
+    if (WD.msel === hit) { WD.msel = null; WD.mt = null; wdTip(''); } else { WD.msel = hit; WD.mt = null; wdTip(`برج «${byId[hit.s].fa}» انتخاب شد. جای تازه را روی نقشه لمس کن`); }
+    wdMapUI(); return;
+  }
+  if (!WD.msel) { wdTip('اول یک برجِ کامل‌شده را لمس کن'); return; }
+  WD.mt = { x: Math.round(g.x), z: Math.round(g.z) }; const bad = wdMoveCheck(WD.msel, WD.mt.x, WD.mt.z); WD.mbad = bad; wdTip(bad || 'اینجا خوب است؛ «انتقال» را بزن'); wdMapUI();
+}
+function wdMapOk() {
+  const b = WD.msel, t = WD.mt; if (!b || !t || wdMoveCheck(b, t.x, t.z)) return;
+  b.x = t.x; b.y = t.z; const d = wdData(); d.tr = d.tr || [];
+  for (const k of [...WD.trunks]) { const q = k.split(',').map(Number); if ((Math.abs(q[0] - b.x) < 8 && Math.abs(q[1] - b.y) < 8) || (Math.abs(q[0] - b.x - 8) < 3.5 && Math.abs(q[1] - b.y - 8) < 3.5)) { WD.rm.add(k); if (d.tr.length < 600) d.tr.push(k); } }
+  save(); wdStatic(); wdBurst(b, 0); WD.msel = null; WD.mt = null; WD.mbad = ''; wdMapUI(); wdTip(`برج «${byId[b.s].fa}» جابه‌جا شد ✨`); setTimeout(() => wdTip(''), 2500);
+}
+function wdMapDraw(g, W, Z0, I) {                         // نشانه‌ها: جای پیشنهادی، برج انتخاب‌شده، بازیکن
+  const gl = g.gl, put = (a, tint, gw) => { if (!a.length) return; gl.bindBuffer(gl.ARRAY_BUFFER, WD.dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); wdDrawV(g, { b: WD.dyn, n: a.length / 8 }, W, Z0, I, tint, gw); };
+  const ring = (a, x, z, h, w, y) => { wdBoxV(a, x - h, y, z - h, x + h, y + .25, z - h + w, [1, 1, 1]); wdBoxV(a, x - h, y, z + h - w, x + h, y + .25, z + h, [1, 1, 1]); wdBoxV(a, x - h, y, z - h, x - h + w, y + .25, z + h, [1, 1, 1]); wdBoxV(a, x + h - w, y, z - h, x + h, y + .25, z + h, [1, 1, 1]); };
+  const pl = [], tw = Math.sin(WD.t * 6) * .5 + .5; wdBoxV(pl, WD.pl.x - .5, 0, WD.pl.z - .5, WD.pl.x + .5, 16, WD.pl.z + .5, [1, 1, 1]); put(pl, [1, .2, .2], .3 + tw * .3);
+  for (const b of wdData().b) if (wdDone(b)) { const a = []; ring(a, b.x, b.y, 6.5, .5, .05); put(a, WD.msel === b ? [1, .9, .2] : [.4, .9, .5], WD.msel === b ? .4 + tw * .4 : .1); }
+  if (WD.msel && WD.mt) { const a = []; wdBoxV(a, WD.mt.x - 5, .05, WD.mt.z - 5, WD.mt.x + 5, .3, WD.mt.z + 5, [1, 1, 1]); put(a, WD.mbad ? [1, .3, .3] : [.3, 1, .45], .25 + tw * .25); }
+}
 
 /* ============ حالت آزمایشی والدین ============
    یک پروفایل موقت فقط در حافظه است؛ هیچ‌چیز از آن در S.profiles یا localStorage نمی‌نشیند.
@@ -2692,6 +2775,9 @@ const A = {
   wdHear: () => { const t = WD.tb; if (!t) return; stopAudio(); (t.a === 0 ? playBism(t.s) : playAyah(t.s, t.a)).catch(() => { }); },
   wdLearn: () => { const l = WD.tb && WD.tb.learn; if (!l) return; stopAudio(); WD.tb = null; startLearnFrom(l.s, l.a); },
   wdTowers: () => wdTowers(),
+  wdMap: () => wdMap(),
+  wdMute: () => wdMute(),
+  wdMapOk: () => wdMapOk(),
   wdGo: el => wdGo(+el.dataset.s),
 
   /* باغ */
