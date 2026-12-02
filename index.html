@@ -1490,8 +1490,8 @@ function rnAudio(ev) {
 }
 function rnResolve() {
   const q = RN.q, ok = RN.lane === q.o.correct;
-  if (!ok) { chime('bad'); q.over = 'burn'; RN.phase = 'dying'; RN.dt = 0; stopAudio(); RN.atok++; rnGate(); return; }
-  const prev = q.e, pts = 10 * (prev.si + 1); RN.score += pts; RN.ayahs++; chime(); rnPopup(`+${fa(pts)}`);
+  if (!ok) { chime('bad'); if (RN.g) rn3Fx('fire', (RN.lane - 1) * RN_LW, .5, 0); q.over = 'burn'; RN.phase = 'dying'; RN.dt = 0; stopAudio(); RN.atok++; rnGate(); return; }
+  const prev = q.e, pts = 10 * (prev.si + 1); RN.score += pts; RN.ayahs++; chime(); if (RN.g) rn3Fx('gold', (RN.lane - 1) * RN_LW, 1.5, 0); rnPopup(`+${fa(pts)}`);
   const au = rnAudio(prev), dur = rnAnsDur(prev); RN.ei++; RN.q = null; rnGate(); rnHud();
   if (!RN.ev[RN.ei]) {                                  // آخرین آیهٔ مسیر: بعد از تمام‌شدن صدا (یا حداکثر کمی بیشتر از مدت صدا) بازی تمام می‌شود
     rnClear(prev.si); rnBanner('🏁 به آخرین آیهٔ حفظ‌شده‌ات رسیدی!');
@@ -1515,7 +1515,7 @@ function rnUpdate(dt) {
       b.coins.push({ l: b.lane, z: RN_D }); b.run--; b.spawn = b.run ? .3 : .75;
     }
     b.coins.forEach(c => c.z -= v * dt);
-    b.coins = b.coins.filter(c => { if (c.z > 0) return true; if (c.l === RN.lane) { RN.coins++; RN.score += 5; b.got++; chime(); rnHud(); } return false; });
+    b.coins = b.coins.filter(c => { if (c.z > 0) return true; if (c.l === RN.lane) { RN.coins++; RN.score += 5; b.got++; chime(); if (RN.g) rn3Fx('gold', (RN.lane - 1) * RN_LW, 1, 0); rnHud(); } return false; });
     if (b.t >= 9 && !b.coins.length) {
       rnClear(RN.ev[RN.ei].si); RN.ei++; RN.bonus = null; RN.phase = 'run';
       if (!RN.ev[RN.ei]) rnFinish(true); else rnWait(RN.ev[RN.ei], 4);
@@ -1532,7 +1532,7 @@ const rnG = () => {
 function rnSize() {
   const st = $('#rnStage'); if (!st || !RN.cv) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1); RN.W = st.clientWidth; RN.H = st.clientHeight;
-  RN.cv.width = RN.W * dpr; RN.cv.height = RN.H * dpr; RN.cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  RN.cv.width = RN.W * dpr; RN.cv.height = RN.H * dpr; if (!RN.g) RN.cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
   RN.rx = rnG().x(RN.lane, 0);
 }
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -1583,7 +1583,8 @@ function rnRunner(g, X, Y, S, st) {
   if (dead) { flame(g, X, Y, S * .7, S * 1.2, RN.t, 3); flame(g, X - S * .1, Y - S * .35, S * .5, S * .9, RN.t + 1, 5); }
 }
 
-function rnDraw() {
+const rnDraw = () => RN.g ? rn3Draw() : rnDraw2D();
+function rnDraw2D() {
   const c = RN.cv; if (!c || !RN.W) return; const g = c.getContext('2d'), o = rnG(), { W, H, hor, yr, lw, sc } = o, d = RN.dist;
   let gr = g.createLinearGradient(0, 0, 0, hor + 20); gr.addColorStop(0, '#8fd0e8'); gr.addColorStop(1, '#eaf8ef'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   g.fillStyle = '#ffd86b'; g.beginPath(); g.arc(W * .8, hor * .62, 24, 0, 7); g.fill();
@@ -1690,9 +1691,9 @@ function rnOverlay() {
 function rnFrame(now) {
   if (R().name !== 'run') { RN.loop = false; RN.phase = 'idle'; stopAudio(); return; }
   const cv = $('#rncv'); if (!cv) { RN.loop = false; return; }
-  if (cv !== RN.cv) { RN.cv = cv; rnSize(); }
+  if (cv !== RN.cv) rn3Setup(cv);
   const dt = Math.min(.05, (now - (RN.last || now)) / 1000); RN.last = now;
-  rnUpdate(dt); rnDraw(); requestAnimationFrame(rnFrame);
+  RN.fdt = dt; rnUpdate(dt); rnDraw(); requestAnimationFrame(rnFrame);
 }
 VIEW.run = () => `<div class="rn" id="rn">
   <div class="rn-top"><button class="x" data-act="rnQuit" aria-label="خروج">✕</button><b id="rnSc" class="rn-pill"></b><b id="rnCo" class="rn-pill"></b><span id="rnSu" class="rn-surah"></span></div>
@@ -1700,7 +1701,7 @@ VIEW.run = () => `<div class="rn" id="rn">
   <div class="rn-stage" id="rnStage"><canvas id="rncv" aria-label="صحنهٔ بازی دونده"></canvas><div id="rnTime"><i></i></div><div id="rnGate" aria-live="polite"></div><div id="rnMsg" class="rn-msg" aria-hidden="true"></div><div id="rnBanner" class="rn-banner" hidden></div><div id="rnOv" class="rn-ov" hidden></div></div></div>`;
 VIEW.run_after = () => {
   if (!runPlan().length) { go('games'); return; }
-  RN.cv = $('#rncv'); rnSize();
+  rn3Setup($('#rncv'));
   if (RN.phase === 'run' || RN.phase === 'bonus' || RN.phase === 'dying') { RN.q && (RN.q.shown = false); rnGate(); } else if (RN.phase !== 'dead' && RN.phase !== 'win') RN.phase = 'idle';
   rnHud(); rnOverlay(); rnBanner(RN.banner || null);
   if (!RN.loop) { RN.loop = true; RN.last = 0; requestAnimationFrame(rnFrame); }
@@ -2569,6 +2570,120 @@ function wdQTick(dt) {
   const sig = q + '|' + prog + '|' + ar.length + hint; const html = `<div class="wd-qh"><b>🎯 مأموریت ${fa(q + 1)} از ${fa(5)}: ${wdQT[q].t}</b>${prog ? `<em>${prog}</em>` : ''}<button class="wd-qs" data-act="wdQSkip" aria-label="رد کردن آموزش">✕</button></div>${hint ? `<p>${hint}</p>` : ''}`;
   e.hidden = false; if (w) w.classList.add('hasq');
   if (WD.q.html !== html) { WD.q.html = html; e.innerHTML = html; } let a = e.querySelector('.wd-qar'); if (ar) { if (!a) e.insertAdjacentHTML('beforeend', ar); else a.outerHTML = ar; } else if (a) a.remove();
+}
+
+/* ============ دونده — صحنهٔ سه‌بعدی مکعبی (همان موتور WebGL شهر حروف) ============
+   دوربین پشت دونده؛ جهان به‌سمت او می‌آید. سه مسیر در x = -2.6 / 0 / +2.6. جلو = -z.
+   اگر WebGL نبود، همان صحنهٔ دوبعدی قدیمی (rnDraw2D) نشان داده می‌شود. */
+const RN_LW = 2.6, RN_SEG = 64;
+const rnBox = (a, cx, y, cz, sx, sy, sz, col, f) => wdBoxV(a, cx - sx / 2, y, cz - sz / 2, cx + sx / 2, y + sy, cz + sz / 2, col, f);
+function rn3Setup(cv) {
+  RN.cv = cv; RN.g = null; RN.seg3 = null;
+  try { RN.g = wdGLInit(cv); } catch (e) { RN.g = null; }
+  if (RN.g) {
+    const g = RN.g, gl = g.gl, wc = document.createElement('canvas'); wc.width = wc.height = 2; wc.getContext('2d').fillStyle = '#fff'; wc.getContext('2d').fillRect(0, 0, 2, 2);
+    RN.tex = { block: wdTexCanvas(g, wdBlockTex(), true), white: wdTexCanvas(g, wc, false) }; RN.dyn = gl.createBuffer(); RN.pt = []; RN.lx = RN.lane;
+    gl.bindTexture(gl.TEXTURE_2D, RN.tex.block); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    rn3Build();
+  }
+  rnSize();
+}
+function rn3Build() {                                     // یک تکهٔ تکرارشونده از مسیر و دور و بر (طول RN_SEG)
+  const g = RN.g, a = [], c = [], S = RN_SEG, H = hash;
+  const HW = 4.4;
+  rnBox(a, 0, -.5, -S / 2, 200, .5, S, [.42, .78, .38], 'top');                                  // چمن
+  for (let z = 0; z < S; z += 2) rnBox(a, 0, 0, -z - 1, HW * 2, .1, 2, z % 4 ? [.93, .86, .66] : [.86, .78, .58], 'top');   // مسیر شنی راه‌راه
+  for (const sx of [-1, 1]) {
+    rnBox(a, sx * (HW + .35), 0, -S / 2, .7, .45, S, [.62, .6, .58], 'top,px,nx');                // جدولِ سنگی
+    for (let z = 1; z < S; z += 3) for (const lx of [-RN_LW / 2, RN_LW / 2]) if (sx > 0) rnBox(a, lx, .1, -z - .5, .14, .02, 1.4, [1, 1, 1], 'top');   // خط‌چین مسیرها
+  }
+  for (let z = 4; z < S; z += 16) for (const sx of [-1, 1]) {                                     // ستون‌های مشعل‌دار
+    rnBox(a, sx * (HW + .35), .45, -z, .7, 2.1, .7, [.55, .52, .5]); rnBox(a, sx * (HW + .35), 2.55, -z, .95, .3, .95, [.4, .38, .4]); rnBox(a, sx * (HW + .35), 2.85, -z, .45, .55, .45, [1, .72, .2]);
+  }
+  for (let z = 1; z < S; z += 2.4) for (const sx of [-1, 1]) {                                    // درخت، بوته، سنگ، گل
+    const h = H(z * 3.1 + sx * 9, 7 + sx), x = sx * (HW + 2 + h * 12), zz = -z - h * 1.5;
+    if (h < .1) rnBox(a, x, 0, zz, 1.3, .8, 1.1, [.6, .6, .65]);
+    else if (h < .28) { rnBox(a, x, 0, zz, 1.5, 1.1, 1.5, [.25, .6, .27]); rnBox(a, x, 1.1, zz, .9, .5, .9, [.3, .68, .3]); }
+    else if (h < .4) { const col = [[1, .45, .55], [1, .85, .3], [.7, .55, 1]][(h * 100 | 0) % 3]; for (let k = 0; k < 3; k++) rnBox(a, x + k * .5 - .5, 0, zz + (k % 2) * .4, .28, .5 + k * .12, .28, col); }
+    else {
+      const th = 3 + h * 3, lc = h > .75 ? [.2, .55, .3] : [.3, .68, .34];
+      rnBox(a, x, 0, zz, .7, th, .7, [.5, .36, .22]); rnBox(a, x, th - .4, zz, 3.4, 1.6, 3.4, lc); rnBox(a, x, th + 1.1, zz, 2.2, 1.3, 2.2, lc); rnBox(a, x, th + 2.2, zz, 1.1, .8, 1.1, [lc[0] * 1.1, lc[1] * 1.1, lc[2] * 1.1]);
+    }
+  }
+  for (let k = 0; k < 4; k++) for (const sx of [-1, 1]) {                                         // کوه‌های دور
+    const x = sx * (46 + H(k, sx) * 30), z = -k * 16 - 8, w = 26 + H(k + 5, sx) * 12;
+    for (let j = 0; j < 7; j++) { const hw = w / 2 - j * (w / 15); rnBox(a, x, j * 3.2, z, hw * 2, 3.2, hw * 2, j >= 5 ? [.95, .96, 1] : [.5 + j * .03, .46 + j * .03, .42 + j * .04]); }
+  }
+  for (let k = 0; k < 9; k++) {                                                                   // ابرها
+    const x = (H(k, 1) - .5) * 110, z = -(k / 9) * S * 2 - H(k, 2) * 10, y = 24 + H(k, 3) * 10, w = 7 + H(k, 4) * 6;
+    rnBox(c, x, y, z, w, 2, 4.5, [1, 1, 1], 'top,bot,px,nx,pz,nz'); rnBox(c, x + 1, y + 2, z, w * .6, 1.6, 3.4, [1, 1, 1]);
+  }
+  RN.seg3 = { s: wdVBO(g, a), c: wdVBO(g, c) };
+}
+function rn3Runner(a, fl, X, st) {                        // دونده: آدمک مکعبی، از پشت دیده می‌شود
+  const { dead, run, lean } = st, t = RN.t * 11, bob = run ? Math.abs(Math.sin(t)) * .14 : 0, sk = dead ? [.78, .52, .36] : [.95, .78, .55], shirt = dead ? [.62, .32, .26] : [.18, .62, .42], pants = [.22, .32, .55];
+  const ox = y => lean * .3 * y / 2.8;
+  rnBox(a, X, .01, 0, 1.1, .03, .8, [.05, .1, .05], 'top');                                       // سایه
+  for (const sg of [-1, 1]) {
+    const ph = t + (sg > 0 ? 0 : Math.PI), sw = run ? Math.sin(ph) * .5 : 0, lift = run ? Math.max(0, Math.cos(ph)) * .34 : 0;
+    rnBox(a, X + sg * .24 + ox(1), .62 + lift * .5 + bob, sw * .55, .34, .62, .36, pants);
+    rnBox(a, X + sg * .24 + ox(.5), .2 + lift + bob, sw, .3, .45, .32, sk);
+    rnBox(a, X + sg * .24 + ox(.1), lift + bob, sw - .08, .36, .2, .5, [.95, .95, 1]);
+    const as = run ? -Math.sin(ph) * .5 : 0;
+    rnBox(a, X + sg * .62 + ox(1.7), 1.55 + bob, as * .6, .26, .6, .3, shirt);
+    rnBox(a, X + sg * .62 + ox(1.4), 1.1 + bob + Math.max(0, -Math.sin(ph)) * .15, as, .24, .5, .28, sk);
+  }
+  rnBox(a, X + ox(1.6), 1.2 + bob, 0, .95, 1.0, .5, shirt);                                       // بدن
+  rnBox(a, X + ox(1.7), 1.35 + bob, .38, .66, .72, .3, [.95, .7, .2]);                            // کوله‌پشتی
+  rnBox(a, X + ox(1.7), 1.62 + bob, .55, .5, .2, .08, [.8, .5, .1]);
+  rnBox(a, X + ox(2.5), 2.2 + bob, 0, .74, .74, .74, [.17, .12, .08]);                            // سر (موی تیره)
+  rnBox(a, X + ox(2.5) + .42, 2.22 + bob, 0, .08, .22, .2, sk); rnBox(a, X + ox(2.5) - .42, 2.22 + bob, 0, .08, .22, .2, sk);
+  rnBox(a, X + ox(2.5), 2.1 + bob, -.2, .5, .15, .4, sk);
+  if (dead) for (let i = 0; i < 9; i++) {
+    const hh = .6 + .5 * Math.sin(RN.t * 12 + i * 1.7), fx = X + (i % 3 - 1) * .55 + Math.sin(RN.t * 7 + i) * .1, fz = (Math.floor(i / 3) - 1) * .4;
+    rnBox(fl, fx, .1 + (i % 2) * .5, fz, .42, hh * 1.3, .42, [1, .35 + .2 * (i % 3) / 2, .08]); rnBox(fl, fx, .1 + (i % 2) * .5 + hh * 1.3, fz, .26, hh * .6, .26, [1, .85, .3]);
+  }
+}
+function rn3Fx(kind, x, y, z) {                           // جرقه‌ها: gold = درست/سکه، fire = سوختن
+  const n = kind === 'fire' ? 30 : 22, cols = kind === 'fire' ? [[1, .4, .1], [1, .8, .2], [.9, .2, .05]] : [[1, .85, .3], [1, 1, .7], [.5, 1, .6], [.6, .8, 1]];
+  for (let i = 0; i < n; i++) RN.pt.push({ x: x + (Math.random() - .5) * 1.4, y: y + Math.random(), z: z + (Math.random() - .5), vx: (Math.random() - .5) * 5, vy: 2 + Math.random() * 5, vz: (Math.random() - .8) * 4, l: .8 + Math.random() * .5, c: pick(cols) });
+}
+function rn3Draw() {
+  const g = RN.g, gl = g.gl, cv = RN.cv; if (!g || !RN.seg3 || !RN.W) return;
+  const dt = RN.fdt || .016, ph = RN.phase, d = RN.dist, t = RN.t, I = [1, 1, 1], Z0 = [0, 0, 0];
+  RN.lx += (RN.lane - RN.lx) * Math.min(1, dt * 11); const lean = Math.max(-1, Math.min(1, (RN.lane - RN.lx) * 1.6)), X = (RN.lx - 1) * RN_LW;
+  const dead = ph === 'dying' || ph === 'dead', run = ph === 'run' || ph === 'bonus' || ph === 'idle';
+  const shake = dead && ph === 'dying' ? (Math.random() - .5) * .25 : 0;
+  const eye = [X * .6 + shake, 4.6, 7.4], look = [X * .75, 1.5, -9];
+  gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const vp = m4.mul(m4.persp(1.05, RN.W / RN.H, .1, 260), m4.look(eye, look));
+  gl.uniformMatrix4fv(g.U.vp, false, new Float32Array(vp)); gl.uniform3fv(g.U.eye, eye); gl.uniform1f(g.U.fz, 1.25);
+  const s = RN.seg3, BL = RN.tex.block, W = RN.tex.white, o = d % RN_SEG;
+  for (let k = 0; k < 4; k++) wdDrawV(g, s.s, BL, [0, 0, o - k * RN_SEG], I, I);
+  const co = (d * .12) % (RN_SEG * 2); for (let k = 0; k < 3; k++) wdDrawV(g, s.c, BL, [0, 0, co - k * RN_SEG * 2], I, I, .12);
+  const dyn = a => { if (!a.length) return null; gl.bindBuffer(gl.ARRAY_BUFFER, RN.dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); return { b: RN.dyn, n: a.length / 8 }; };
+  { const a = [], fl = []; rn3Runner(a, fl, X, { dead, run: run && !dead, lean }); const v = dyn(a); if (v) wdDrawV(g, v, W, Z0, I, I); const f = dyn(fl); if (f) wdDrawV(g, f, W, Z0, I, I, .35); }
+  const q = RN.q;
+  if (q && ph !== 'bonus' && q.z <= q.zv && q.z < 120) {                                           // دیوار آتش در هر سه مسیر
+    const a = [], fl = [], z = -q.z, rise = Math.max(0, Math.min(1, (q.zv - q.z) / 5));
+    for (let l = 0; l < 3; l++) {
+      if (q.over === 'ok' && l === q.o.correct) continue; const x = (l - 1) * RN_LW;
+      rnBox(a, x, 0, z, RN_LW * .96, 1.1 * rise, 1, [.45, .33, .22]); rnBox(a, x, 1.1 * rise, z, RN_LW * .98, .25 * rise, 1.1, [.58, .42, .26]);
+      for (let i = 0; i < 6; i++) {
+        const hh = (1.5 + 1.3 * Math.abs(Math.sin(t * 8 + i * 1.7 + l * 2.3))) * rise, fx = x + (i - 2.5) * .4;
+        rnBox(fl, fx, 1.3 * rise, z, .38, hh, .5, [1, .38, .08]); rnBox(fl, fx, 1.3 * rise + hh, z, .24, hh * .45, .34, [1, .85, .3]);
+      }
+    }
+    const v = dyn(a); if (v) wdDrawV(g, v, BL, Z0, I, I); const f = dyn(fl); if (f) wdDrawV(g, f, W, Z0, I, I, .4);
+  }
+  if (RN.bonus && ph === 'bonus') {                                                                 // سکه‌ها
+    const a = []; RN.bonus.coins.forEach(cn => { const sp = .15 + .85 * Math.abs(Math.cos(t * 5 + cn.l)), x = (cn.l - 1) * RN_LW; rnBox(a, x, .5 + Math.sin(t * 4 + cn.z) * .12, -cn.z, 1.1 * sp, 1.1, .22, [1, .8, .25]); rnBox(a, x, .75, -cn.z + .12, .5 * sp, .5, .08, [1, .95, .6]); });
+    const v = dyn(a); if (v) wdDrawV(g, v, W, Z0, I, I, .05);
+  }
+  if (RN.pt.length) {                                                                               // ذرات
+    const a = []; RN.pt = RN.pt.filter(p => (p.l -= dt) > 0); RN.pt.forEach(p => { p.vy -= 9 * dt; p.x += p.vx * dt; p.y = Math.max(0, p.y + p.vy * dt); p.z += p.vz * dt; rnBox(a, p.x, p.y, p.z, .22, .22, .22, p.c); });
+    const v = dyn(a); if (v) wdDrawV(g, v, W, Z0, I, I, .4);
+  }
 }
 
 /* ============ حالت آزمایشی والدین ============
