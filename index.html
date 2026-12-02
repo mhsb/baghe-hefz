@@ -401,6 +401,15 @@ main{position:relative;z-index:0}
 .wd-mapok{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));z-index:5;background:linear-gradient(135deg,#2f9e6b,#3bbf9a);color:#fff;font-weight:800;font-size:1.15rem;padding:14px 24px;border-radius:99px;box-shadow:0 5px 0 rgba(0,0,0,.2)}
 .wd-mapok[hidden]{display:none}
 
+.wd-q{position:absolute;left:10px;right:10px;top:calc(56px + env(safe-area-inset-top));z-index:4;background:rgba(255,248,224,.94);border-radius:16px;padding:7px 10px;box-shadow:0 3px 0 #e0b64a;color:#4a3300;pointer-events:none}
+.wd-q[hidden]{display:none}.wd-q .wd-qs{pointer-events:auto}
+.wd-qh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wd-qh b{font-size:.98rem}.wd-qh em{font-style:normal;background:#ffd23c;border-radius:99px;padding:1px 9px;font-weight:800}
+.wd-qs{margin-inline-start:auto;font-size:.9rem;opacity:.55;padding:2px 8px}.wd-q p{margin:3px 0 0;font-size:.85rem;line-height:1.7;max-width:calc(100% - 56px)}
+.wd-qar{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:grid;justify-items:center;font-weight:800}.wd-qar i{font-style:normal;font-size:1.9rem;color:#d9480f;display:block;line-height:1}.wd-qar small{font-size:.75rem}
+.wd.hasq .wd-tip{top:calc(150px + env(safe-area-inset-top))}.wd.hasq .wd-hand{top:calc(196px + env(safe-area-inset-top))}
+.wd-qd{position:absolute;inset:0;z-index:9;background:rgba(22,50,79,.55);display:grid;place-items:start center;padding:72px 16px 16px}.wd-qd[hidden]{display:none}
+.wd-qcard{background:#fff8e1;border-radius:24px;padding:22px 20px;text-align:center;max-width:420px;box-shadow:0 8px 0 #e0b64a}.wd-qemoji{font-size:2.6rem}.wd-qcard h2{margin:.3em 0}.wd-qcard p{line-height:1.9}
+
 [hidden]{display:none!important}
 </style>
 </head>
@@ -410,6 +419,7 @@ main{position:relative;z-index:0}
 <div id="layer"></div>
 <noscript><p style="padding:24px;text-align:center">برای استفاده از باغ حفظ، جاوااسکریپت باید روشن باشد.</p></noscript>
 <script src="audio/timings.js"></script>
+<script src="audio/words.js"></script>
 <script>
 'use strict';
 /* داده‌های جزء ۳۰ — متن و ترجمه بدون تغییر؛ منابع در sources */
@@ -509,6 +519,29 @@ const AU = new Audio(); AU.preload = 'auto';
 const pad = (n, w = 3) => String(n).padStart(w, '0');
 const ayUrl = (s, a) => `audio/${pad(s)}${pad(a)}.mp3`;
 const suUrl = s => `audio/${pad(s)}.mp3`;
+/* ===== صدای تک‌تک کلمه‌ها (audio/words/s_a_i.mp3 + audio/words.json). اگر نبود، بی‌صدا ===== */
+const AW = new Audio(); AW.preload = 'auto';
+let wordMan = null, wordManP = null, wordIdx = null;
+function loadWordMan() {
+  if (wordManP) return wordManP;
+  if (window.HIFZ_WORDS) return wordManP = Promise.resolve(wordMan = window.HIFZ_WORDS);
+  return wordManP = fetch('audio/words.json').then(r => r.ok ? r.json() : null).then(j => wordMan = j).catch(() => null);
+}
+const wUrl = (s, a, i) => `audio/words/${s}_${a}_${i}.mp3`;
+function buildWordIdx() {                              // متن کلمه (با حرکت، و بدون حرکت) ← نشانی فایل صدا
+  if (wordIdx) return wordIdx; wordIdx = new Map();
+  const add = (t, u) => { if (!wordIdx.has(t)) wordIdx.set(t, u); const k = '~' + wdK(t); if (!wordIdx.has(k)) wordIdx.set(k, u); };
+  for (const s of SUR) for (let a = 1; a <= s.v.length; a++) { const w = words(s.id, a); if (wordMan[s.id + ':' + a] === w.length) w.forEach((t, i) => add(t, wUrl(s.id, a, i + 1))); }
+  if (wordMan['1:1'] >= 4) BISM.split(' ').forEach((t, i) => add(t, wUrl(1, 1, i + 1)));
+  return wordIdx;
+}
+async function playWordText(t) {                       // هر کلمه‌ای که کودک انتخاب می‌کند
+  try {
+    if (!t || S.set.sound === false) return; await loadWordMan(); if (!wordMan) return;
+    const u = buildWordIdx().get(t) || buildWordIdx().get('~' + wdK(t)); if (!u) return;
+    AW.pause(); AW.src = u; AW.volume = 1; const p = AW.play(); if (p && p.catch) p.catch(() => { });
+  } catch (e) { }
+}
 let playTok = 0, audioMode = {}, timings = null, timingsTried = false, audioWarned = false;
 function stopAudio() { playTok++; try { AU.pause(); } catch (e) { } }
 let timingsP = null;
@@ -1983,7 +2016,7 @@ function wdUpdate(dt) {
   }
   { const fl = wdFloorH(p.x, p.z, p.h); p.vy -= 22 * dt; p.h += p.vy * dt; if (p.h <= fl) { p.h = fl; if (p.vy < 0) p.vy = 0; } }
   if (wdBlocked(p.x, p.z)) for (let r = 1; r < 14; r++) { let ok = false; for (let q = 0; q < 8 && !ok; q++) { const nx = p.x + Math.cos(q * .785) * r, nz = p.z + Math.sin(q * .785) * r; if (!wdBlocked(nx, nz)) { p.x = nx; p.z = nz; ok = true; } } if (ok) break; }
-  wdMineTick(dt); wdProx(dt);
+  wdMineTick(dt); wdProx(dt); wdQTick(dt);
   if (WD.chain.length) { const T = wdChainTargets(), k = Math.min(1, dt * 14); WD.chain.forEach((c, i) => { c.x += (T[i][0] - c.x) * k; c.z += (T[i][1] - c.z) * k; c.y += (p.h + 1.1 - c.y) * k; }); }
   if (WD.cine && WD.t > WD.cine.until) { WD.cine = null; WD.ret = 1.2; p.vy = 7.6; }
   if (WD.ret > 0) WD.ret -= dt;
@@ -2227,7 +2260,7 @@ function wdMakeBlock(w) {
   const t = wdTables().find(x => x.k === 'work'), n = WD.chain.length; WD.chain = []; WD.tb = null; wdOv();
   const k = { w, x: t.x + 3.4, z: t.y, t0: WD.t, tex: wdWordTexture(w) }; WD.blocks.push(k);
   for (let i = 0; i < 40; i++) { const an = Math.random() * 6.3; WD.parts.push({ x: k.x, y: 1, z: k.z, vx: Math.cos(an) * (2 + Math.random() * 4), vy: 2 + Math.random() * 5, vz: Math.sin(an) * (2 + Math.random() * 4), l: 1, c: [[1, .8, .3], [1, 1, .8], [.6, .9, .7]][i % 3] }); }
-  chime('big'); toast(`بلوک «${w}» ساخته شد! برو سمتش تا در کوله بیفتد`); wdChainUI(); wdBagRender();
+  playWordText(w);   chime('big'); toast(`بلوک «${w}» ساخته شد! برو سمتش تا در کوله بیفتد`); wdChainUI(); wdBagRender();
 }
 
 /* ---- کوله ---- */
@@ -2357,7 +2390,7 @@ const wdGo = s => {
 VIEW.world = () => `<div class="wd" id="wd">
   <div class="rn-top"><button class="x" data-act="wdQuit" aria-label="خروج">✕</button><b class="rn-pill" id="wdInfo"></b><span></span><button class="wd-b" data-act="wdInv" aria-label="انبار">🎒</button><button class="wd-b" data-act="wdTowers" aria-label="برج‌ها">🧭</button><button class="wd-b" data-act="wdMap" aria-label="نقشه">🗺️</button><button class="wd-b" id="wdMute" data-act="wdMute" aria-label="صدا">🔊</button></div>
   <div class="rn-stage wd-stage" id="wdStage"><canvas id="wdcv" aria-label="شهر حروف"></canvas><i class="wd-cross" aria-hidden="true"></i><div id="wdTip" class="wd-tip" hidden></div><i id="wdJs" class="wd-js" hidden><u></u></i>
-    <div id="wdHand" class="wd-hand" hidden></div><div id="wdBag" class="wd-bag" hidden></div><div id="wdBar" class="wd-bar"></div><button id="wdMapOk" class="wd-mapok" data-act="wdMapOk" hidden>✔ انتقال به اینجا</button><button id="wdPlace" class="wd-place" data-act="wdPlace" hidden>🧱 بگذار</button><button id="wdMine" class="wd-mine" data-act="wdMine" hidden></button><button id="wdJump" class="wd-jump" data-act="wdJump" aria-label="پرش">⤒</button><button id="wdAct" class="wd-act" data-act="wdAct" hidden></button><div id="wdOv" class="wd-ov" hidden></div></div></div>`;
+    <div id="wdHand" class="wd-hand" hidden></div><div id="wdQ" class="wd-q" hidden></div><div id="wdQD" class="wd-qd" hidden></div><div id="wdBag" class="wd-bag" hidden></div><div id="wdBar" class="wd-bar"></div><button id="wdMapOk" class="wd-mapok" data-act="wdMapOk" hidden>✔ انتقال به اینجا</button><button id="wdPlace" class="wd-place" data-act="wdPlace" hidden>🧱 بگذار</button><button id="wdMine" class="wd-mine" data-act="wdMine" hidden></button><button id="wdJump" class="wd-jump" data-act="wdJump" aria-label="پرش">⤒</button><button id="wdAct" class="wd-act" data-act="wdAct" hidden></button><div id="wdOv" class="wd-ov" hidden></div></div></div>`;
 VIEW.world_after = () => {
   WD.cv = $('#wdcv'); wdSize(); wdInfo(); WD.tb = null; WD.near = null; WD.cine = null; WD.anim = null; WD.map = false; WD.msel = null; WD.mt = null; WD.mc = { x: 0, z: 0 }; WD.px = { s: 0, cool: {}, on: false, pos: {}, done: {}, wasIn: {} }; wdMuteUI();
   try { WD.gl = wdGLInit(WD.cv); } catch (e) { WD.gl = null; }
@@ -2365,7 +2398,7 @@ VIEW.world_after = () => {
   const g = WD.gl, gl = g.gl; WD.tex = { block: wdTexCanvas(g, wdBlockTex(), true) }; WD.dyn = gl.createBuffer();
   const wc = document.createElement('canvas'); wc.width = wc.height = 2; wc.getContext('2d').fillStyle = '#fff'; wc.getContext('2d').fillRect(0, 0, 2, 2); WD.tex.white = wdTexCanvas(g, wc, false);
   gl.bindTexture(gl.TEXTURE_2D, WD.tex.block); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-  WD.ores = []; WD.loose = []; WD.atlas = null; WD.oreV = null; WD.treeHp = {}; wdBlocksLoad(); WD.blkV = null; WD.chain = []; WD.blocks = []; WD.swing = 0; WD.bag = false; WD.lex = null; WD.dyn2 = gl.createBuffer(); wdStatic(); WD.fontOK = false; wdOresInit(); wdBarRender();
+  WD.ores = []; WD.loose = []; WD.atlas = null; WD.oreV = null; WD.treeHp = {}; wdBlocksLoad(); WD.blkV = null; WD.chain = []; WD.blocks = []; WD.swing = 0; WD.bag = false; WD.lex = null; WD.dyn2 = gl.createBuffer(); wdStatic(); WD.fontOK = false; wdOresInit(); wdBarRender(); WD.q = { t: 0, sig: '' }; wdQEval(true);
   (document.fonts && document.fonts.load ? document.fonts.load('30px "Scheherazade New"').catch(() => { }) : Promise.resolve()).then(() => { WD.fontOK = true; });
   if (!WD.loop) { WD.loop = true; WD.last = 0; requestAnimationFrame(wdFrame); }
   if (!WD.tip) { WD.tip = 1; wdTip('چپ صفحه را بکش تا راه بروی، راست را بکش تا نگاه کنی. به معدن ⛏️ برو (🧭) و حرف بکن'); setTimeout(() => wdTip(''), 7000); }
@@ -2486,6 +2519,58 @@ function wdMapDraw(g, W, Z0, I) {                         // نشانه‌ها: 
   if (WD.msel && WD.mt) { const a = []; wdBoxV(a, WD.mt.x - 5, .05, WD.mt.z - 5, WD.mt.x + 5, .3, WD.mt.z + 5, [1, 1, 1]); put(a, WD.mbad ? [1, .3, .3] : [.3, 1, .45], .25 + tw * .25); }
 }
 
+/* ============ مأموریت‌های آموزشی ============ */
+const wdQT = [
+  { t: 'معدن را پیدا کن', h: 'به فلش 🧭 نگاه کن و به سمت کوه برو؛ از ورودیِ سمت غربِ کوه وارد غار شو' },
+  { t: '۱۹ حرف «بسم‌الله» را از معدن بکن', h: 'در غار با ⛏️ به سنگ‌های حرف‌دار بزن. حرف‌های بسم‌الله: ب س م ا ل ل ه ا ل ر ح م ن ا ل ر ح ی م' },
+  { t: '۴ بلوک کلمهٔ «بسم‌الله» بساز', h: '۱) 🎒 را باز کن و حرف‌های هر کلمه را پشت‌سرهم بزن ۲) حروفِ چسبیده را هل بده تا میز کلمه‌سازی ۳) دکمهٔ «ساخت بلوک کلمه» را بزن و به بلوک نزدیک شو' },
+  { t: 'بسم‌الله و طبقهٔ اول را بساز', h: '' },
+  { t: 'سورهٔ ناس را کامل کن', h: 'برای هر آیه: حرف‌ها ← بلوک کلمه ← چیدن روی میز کنار برج' }
+];
+const wdQBism = () => BISM.split(' ');
+function wdQState() {
+  const L = wdL(), h = {}; Object.keys(L).forEach(k => h[k] = L[k]); const add = l => h[l] = (h[l] || 0) + 1, inv = wdInv();
+  WD.chain.forEach(c => add(c.l)); WD.loose.forEach(c => add(c.l)); for (const w in inv) for (let i = 0; i < inv[w]; i++) wdLet(w).forEach(add); WD.blocks.forEach(k => wdLet(k.w).forEach(add));
+  const need = {}; wdLet(BISM).forEach(l => need[l] = (need[l] || 0) + 1); let lh = 0, ln = 0; for (const l in need) { ln += need[l]; lh += Math.min(need[l], h[l] || 0); }
+  const bw = wdNeed(wdQBism()); let bh = 0, bn = 0; for (const k in bw) { bn += bw[k]; bh += Math.min(bw[k], (inv[k] || 0) + WD.blocks.filter(x => wdK(x.w) === k).length); }
+  const tw = wdB(114), p = WD.pl;
+  return { lh, ln, bh, bn, tw, hasT: !!tw, n: tw ? tw.n : -1, inMine: Math.abs(p.x - W_MINE.x) < 16 && Math.abs(p.z - W_MINE.y) < 16, any: Object.values(L).some(v => v > 0) };
+}
+function wdQEval(quiet) {
+  const d = wdData(); let q = Math.max(0, Math.min(5, d.q | 0)); const q0 = q, st = wdQState(), tot = byId[114].v.length;
+  const c = [() => st.hasT || st.inMine || st.any, () => st.hasT || st.lh >= st.ln || st.bh >= st.bn, () => st.hasT || st.bh >= st.bn, () => st.n >= 1, () => st.n >= tot];
+  while (q < 5 && c[q]()) q++;
+  if (q !== q0) { d.q = q; save(); if (!quiet) { chime('big'); if (q < 5) toast(`✅ مأموریت ${fa(q)} انجام شد! مأموریت بعدی: ${wdQT[q].t}`); else wdQDone(); } }
+  d.q = q; return { q, st };
+}
+function wdQDone() {
+  const e = $('#wdQD'); if (!e) return; e.hidden = false;
+  e.innerHTML = `<div class="wd-qcard"><div class="wd-qemoji">🎉🏆🎉</div><h2>آفرین! سورهٔ ناس را کامل ساختی</h2><p>همهٔ مأموریت‌ها تمام شد و اولین برج شهر حروفت ساخته شد.</p><p>حالا برو دنبال تکمیل سوره‌های دیگر و شهر خودت را بساز! 🏙️</p><button class="btn" data-act="wdQClose">ادامه می‌دهم</button></div>`;
+  for (let i = 0; i < 4; i++) setTimeout(() => { const b = wdData().b.find(x => x.s === 114); if (b && WD.gl) wdBurst(b, 0); }, i * 500);
+}
+function wdQTarget(q, st) {
+  if (q === 0) return { x: W_MINE.x - 16, z: W_MINE.y };
+  if (q === 2) return { x: -6, z: 2 };
+  if (q === 3 || q === 4) return st.tw ? { x: st.tw.x + 8, z: st.tw.y + 8 } : { x: W_PLAZA.x, z: W_PLAZA.y };
+  return null;
+}
+function wdQTick(dt) {
+  WD.qt = (WD.qt || 0) - dt; if (WD.qt > 0) return; WD.qt = .25;
+  const e = $('#wdQ'); if (!e) return; const { q, st } = wdQEval(false), w = $('#wd');
+  if (q >= 5 || WD.map || WD.tb || WD.cine) { e.hidden = true; if (w) w.classList.remove('hasq'); return; }
+  const tot = byId[114].v.length, tg = wdQTarget(q, st), p = WD.pl; let prog = '', hint = wdQT[q].h;
+  if (!learned(114, 1)) { prog = ''; hint = 'اول در «باغ» آیهٔ اول سورهٔ ناس را حفظ کن تا بتوانی بسازی'; }
+  else if (q === 1) prog = `${fa(st.lh)} از ${fa(st.ln)} حرف`;
+  else if (q === 2) prog = `${fa(st.bh)} از ${fa(st.bn)} بلوک`;
+  else if (q === 3) { prog = st.hasT ? 'بسم‌الله ✅ — آیهٔ ۱ ⬜' : 'بسم‌الله ⬜ — آیهٔ ۱ ⬜'; hint = st.hasT ? 'حالا همین‌طور آیهٔ اول سورهٔ ناس را بساز (حرف‌ها ← بلوک کلمه ← میز کنار برج)' : 'برو سر میزِ وسطِ میدان و بلوک‌های «بسم‌الله» را به ترتیب بچین'; }
+  else if (q === 4) prog = `${fa(Math.max(0, st.n))} از ${fa(tot)} آیه`;
+  let ar = '';
+  if (tg) { const dx = tg.x - p.x, dz = tg.z - p.z, dist = Math.hypot(dx, dz); if (dist > 4) { const rel = (Math.atan2(dx, -dz) + p.yaw) * 180 / Math.PI; ar = `<span class="wd-qar"><i style="transform:rotate(${rel.toFixed(0)}deg)">⬆</i><small>${fa(Math.round(dist))}</small></span>`; } }
+  const sig = q + '|' + prog + '|' + ar.length + hint; const html = `<div class="wd-qh"><b>🎯 مأموریت ${fa(q + 1)} از ${fa(5)}: ${wdQT[q].t}</b>${prog ? `<em>${prog}</em>` : ''}<button class="wd-qs" data-act="wdQSkip" aria-label="رد کردن آموزش">✕</button></div>${hint ? `<p>${hint}</p>` : ''}`;
+  e.hidden = false; if (w) w.classList.add('hasq');
+  if (WD.q.html !== html) { WD.q.html = html; e.innerHTML = html; } let a = e.querySelector('.wd-qar'); if (ar) { if (!a) e.insertAdjacentHTML('beforeend', ar); else a.outerHTML = ar; } else if (a) a.remove();
+}
+
 /* ============ حالت آزمایشی والدین ============
    یک پروفایل موقت فقط در حافظه است؛ هیچ‌چیز از آن در S.profiles یا localStorage نمی‌نشیند.
    با «خروج»، قفل‌کردن بخش والدین یا بازکردن دوبارهٔ صفحه، همه‌چیز پاک می‌شود. */
@@ -2546,7 +2631,9 @@ const head = async u => { try { const r = await fetch(u, { method: 'HEAD', cache
 async function findAudio() {                       // فایل‌های صوتی‌ای که روی همین سایت هست
   try {
     const r = await fetch('audio/timings.json', { cache: 'no-store' });
-    if (r.ok) { const t = await r.json(), urls = ['audio/timings.json']; for (const s of Object.keys(t)) if (byId[s]) urls.push(suUrl(+s)); return urls; }
+    if (r.ok) { const t = await r.json(), urls = ['audio/timings.json']; for (const s of Object.keys(t)) if (byId[s]) urls.push(suUrl(+s));
+      try { const wr = await fetch('audio/words.json', { cache: 'no-store' }); if (wr.ok) { const wm = await wr.json(); urls.push('audio/words.json'); for (const k in wm) { const [s, a] = k.split(':'); for (let i = 1; i <= wm[k]; i++) urls.push(wUrl(s, a, i)); } } } catch (e) { }
+      return urls; }
   } catch (e) { }
   const jobs = [], urls = []; SUR.forEach(s => { for (let a = 1; a <= s.v.length; a++) jobs.push(ayUrl(s.id, a)); });
   await runPool(jobs, 12, async u => { if (await head(u)) urls.push(u); });
@@ -2634,7 +2721,8 @@ function advance() {
   draw();
 }
 function cleanWd(w) {
-  const out = { b: [], inv: {}, L: {}, M: {}, bl: [], tr: [] }; if (!w) return out;
+  const out = { b: [], inv: {}, L: {}, M: {}, bl: [], tr: [], q: 0 }; if (!w) return out;
+  out.q = Math.max(0, Math.min(5, Math.round(+w.q) || 0));
   if (w.M && typeof w.M === 'object') for (const k of [1, 2, 3, 4]) { const c = Math.min(999, Math.round(+w.M[k]) || 0); if (c > 0) out.M[k] = c; }
   if (Array.isArray(w.bl)) for (const q of w.bl.slice(0, 3000)) { if (!Array.isArray(q)) continue; const x = Math.round(+q[0]), y = Math.round(+q[1]), z = Math.round(+q[2]), ty = Math.round(+q[3]); if (Math.abs(x) <= 76 && Math.abs(z) <= 76 && y >= 0 && y <= 40 && ty >= 1 && ty <= 4) out.bl.push([x, y, z, ty]); }
   if (Array.isArray(w.tr)) out.tr = w.tr.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)).slice(0, 600);
@@ -2705,34 +2793,34 @@ const A = {
     completeItem(r); draw();
   },
   bPick: el => {
-    const c = sess.cur, st = c.st, o = st.opts[+el.dataset.i];
+    const c = sess.cur, st = c.st, o = st.opts[+el.dataset.i]; playWordText(o.t);
     if (o.ok) {
       el.classList.add('ok'); chime(); document.querySelectorAll('.opts .opt').forEach(b => b.disabled = true);
       setTimeout(() => { if (!same(c)) return; st.k++; if (st.k >= st.hidden.length) advance(); else { st.opts = blankOpts(st, words(c.it.s, c.it.a), c.it); draw(); } }, 500);
     } else { c.mist++; st.wrong++; el.classList.add('no'); el.disabled = true; chime('bad'); }
   },
   oPick: el => {
-    const c = sess.cur, st = c.st, i = +el.dataset.i;
+    const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.u[i]);
     if (st.u[i] === st.u[st.placed.length]) { st.placed.push(i); chime(); draw(); }
     else { c.mist++; el.classList.add('no'); chime('bad'); setTimeout(() => el.classList.remove('no'), 500); }
   },
   nPick: el => {
-    const c = sess.cur, st = c.st; if (st.solved) return; const o = st.opts[+el.dataset.i];
+    const c = sess.cur, st = c.st; if (st.solved) return; const o = st.opts[+el.dataset.i]; playWordText(o.t);
     if (o.ok) { o.cls = 'ok'; st.solved = true; chime(); } else { o.cls = 'no'; st.wrong++; c.mist++; chime('bad'); }
     draw();
   },
   peek: el => { const c = sess.cur, st = c.st; st.shown.add(+el.dataset.i); draw(); },
   fadeNext: () => { const c = sess.cur, st = c.st; if (st.level < st.max) { st.level++; st.shown = new Set(); draw(); } else advance(); },
   wNext: () => { stopAudio(); advance(); },
-  pzPick: el => { const st = sess.cur.st, i = +el.dataset.pc; st.sel = st.sel === i ? null : i; draw(); },
+  pzPick: el => { const st = sess.cur.st, i = +el.dataset.pc; playWordText(st.u[i]); st.sel = st.sel === i ? null : i; draw(); },
   pzSlot: el => { const st = sess.cur.st; if (st.sel != null) pzPlace(st.sel, +el.dataset.slot); },
   bubTap: el => {
-    const c = sess.cur, st = c.st, i = +el.dataset.i;
+    const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.u[i]);
     if (i === st.next) { st.got.push(i); st.next++; chime(); el.classList.add('pop'); setTimeout(() => same(c) && draw(), 180); }
     else { c.mist++; chime('bad'); el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); }
   },
   spotTap: el => {
-    const c = sess.cur, st = c.st, i = +el.dataset.i;
+    const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.w2[i]);
     if (st.bad.includes(i)) { st.found = true; chime(); draw(); }
     else { c.mist++; st.wrong++; chime('bad'); el.classList.add('no'); if (st.wrong >= 2) { st.tip = true; draw(); } }
   },
@@ -2788,12 +2876,14 @@ const A = {
   wdMine: () => wdMineNow(),
   wdPlace: () => wdPlaceNow(),
   wdSel: el => { WD.sel = +el.dataset.t; wdBarRender(); },
-  wdPick: el => { const t = WD.tb; if (!t || t.bad) return; const w = t.inv[+el.dataset.id], i = t.slots.indexOf(-1); if (i < 0 || w.used >= 0) return; w.used = i; t.slots[i] = w.id; wdOv(); wdCheck(); },
+  wdPick: el => { const t = WD.tb; if (!t || t.bad) return; const w = t.inv[+el.dataset.id], i = t.slots.indexOf(-1); if (i < 0 || w.used >= 0) return; playWordText(wdShow(w.t, t.want)); w.used = i; t.slots[i] = w.id; wdOv(); wdCheck(); },
   wdSlot: el => { const t = WD.tb; if (!t || t.bad) return; const i = +el.dataset.i, id = t.slots[i]; if (id < 0) return; t.inv[id].used = -1; t.slots[i] = -1; wdOv(); },
   wdHear: () => { const t = WD.tb; if (!t) return; stopAudio(); (t.a === 0 ? playBism(t.s) : playAyah(t.s, t.a)).catch(() => { }); },
   wdLearn: () => { const l = WD.tb && WD.tb.learn; if (!l) return; stopAudio(); WD.tb = null; startLearnFrom(l.s, l.a); },
   wdTowers: () => wdTowers(),
   wdMap: () => wdMap(),
+  wdQSkip: () => confirmBox('آموزش مأموریت‌ها رد شود؟', 'بله، رد کن', () => { closeModal(); wdData().q = 5; save(); const e = $('#wdQ'); if (e) e.hidden = true; }),
+  wdQClose: () => { const e = $('#wdQD'); if (e) e.hidden = true; },
   wdMute: () => wdMute(),
   wdMapOk: () => wdMapOk(),
   wdGo: el => wdGo(+el.dataset.s),
