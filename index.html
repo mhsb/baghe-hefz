@@ -2353,7 +2353,7 @@ VIEW.world = () => `<div class="wd" id="wd">
   <div class="rn-stage wd-stage" id="wdStage"><canvas id="wdcv" aria-label="شهر حروف"></canvas><i class="wd-cross" aria-hidden="true"></i><div id="wdTip" class="wd-tip" hidden></div><i id="wdJs" class="wd-js" hidden><u></u></i>
     <div id="wdHand" class="wd-hand" hidden></div><div id="wdBag" class="wd-bag" hidden></div><div id="wdBar" class="wd-bar"></div><button id="wdMapOk" class="wd-mapok" data-act="wdMapOk" hidden>✔ انتقال به اینجا</button><button id="wdPlace" class="wd-place" data-act="wdPlace" hidden>🧱 بگذار</button><button id="wdMine" class="wd-mine" data-act="wdMine" hidden></button><button id="wdJump" class="wd-jump" data-act="wdJump" aria-label="پرش">⤒</button><button id="wdAct" class="wd-act" data-act="wdAct" hidden></button><div id="wdOv" class="wd-ov" hidden></div></div></div>`;
 VIEW.world_after = () => {
-  WD.cv = $('#wdcv'); wdSize(); wdInfo(); WD.tb = null; WD.near = null; WD.cine = null; WD.anim = null; WD.map = false; WD.msel = null; WD.mt = null; WD.mc = { x: 0, z: 0 }; WD.px = { s: 0, cool: {}, on: false }; wdMuteUI();
+  WD.cv = $('#wdcv'); wdSize(); wdInfo(); WD.tb = null; WD.near = null; WD.cine = null; WD.anim = null; WD.map = false; WD.msel = null; WD.mt = null; WD.mc = { x: 0, z: 0 }; WD.px = { s: 0, cool: {}, on: false, pos: {}, done: {}, heard: {} }; wdMuteUI();
   try { WD.gl = wdGLInit(WD.cv); } catch (e) { WD.gl = null; }
   if (!WD.gl) { wdTip('گوشی یا مرورگر شما WebGL را پشتیبانی نمی‌کند.'); return; }
   const g = WD.gl, gl = g.gl; WD.tex = { block: wdTexCanvas(g, wdBlockTex(), true) }; WD.dyn = gl.createBuffer();
@@ -2400,31 +2400,43 @@ const W_HEAR = 10;
 const wdDone = b => b.n >= byId[b.s].v.length;
 function wdMuteUI() { const e = $('#wdMute'); if (e) e.textContent = S.set.wdMute ? '🔇' : '🔊'; }
 function wdMute() { S.set.wdMute = !S.set.wdMute; save(); wdMuteUI(); if (S.set.wdMute) wdProxStop(); wdTip(S.set.wdMute ? 'صدای نزدیکی برج‌ها خاموش شد' : 'صدای نزدیکی برج‌ها روشن شد'); setTimeout(() => wdTip(''), 2000); }
+const W_FAR = 100;                                        // دورتر از این، پخش قطع می‌شود؛ تا آن‌جا بی‌صدا ادامه دارد
 function wdProxStop() {
-  const px = WD.px; if (!px || !px.on) { try { AU.volume = 1; } catch (e) { } return; }
-  px.on = false; px.cool[px.s] = WD.t + 30; if (px.tok === playTok) stopAudio(); try { AU.volume = 1; } catch (e) { }
+  const px = WD.px; try { AU.volume = 1; } catch (e) { } if (!px || !px.on) return;
+  const t = AU.currentTime; if (t > 0) px.pos[px.s] = t; px.on = false; if (px.tok === playTok) stopAudio();
 }
-async function wdProxPlay(b) {                           // از ابتدای سوره تا پایان آخرین آیهٔ ساخته‌شده
+async function wdProxPlay(b) {                           // از ابتدای سوره تا پایان آخرین آیهٔ ساخته‌شده (یا از جای قبلی ادامه)
   const px = WD.px, tok = ++playTok; px.on = true; px.s = b.s; px.tok = tok; AU.pause();
   await loadTimings(); if (tok !== playTok) return;
-  const full = wdDone(b), sp = full ? null : tSpan(b.s, b.n), st = timings && timings.v === 2 && timings[b.s] ? timings[b.s][0] : 0;
-  const r = await playUrl(suUrl(b.s), st, sp ? sp[1] : null, tok);
-  if (tok === playTok || WD.px === px) { if (px.tok === tok) { px.on = false; px.cool[b.s] = WD.t + 30; try { AU.volume = 1; } catch (e) { } } }
-  return r;
+  let st = 0, en = null;
+  if (b.n === 0) { const q = bismSpan(b.s); if (!q) { px.on = false; px.cool[b.s] = WD.t + 120; return; } st = q[0]; en = q[1]; }
+  else { const sp = wdDone(b) ? null : tSpan(b.s, b.n); st = timings && timings.v === 2 && timings[b.s] ? timings[b.s][0] : 0; en = sp ? sp[1] : null; }
+  const pos = px.pos[b.s] || 0, from = pos > st + .2 && (en == null || pos < en - .4) ? pos : st;
+  try { AU.volume = 0; } catch (e) { }
+  const r = await playUrl(suUrl(b.s), from, en, tok);
+  if (px.tok !== tok || r === 'cancel') return;
+  px.on = false; px.pos[b.s] = 0; try { AU.volume = 1; } catch (e) { }
+  if (r === 'ended') { if (px.heard[b.s]) { px.done[b.s] = true; px.cool[b.s] = WD.t + 30; } }
+  else px.cool[b.s] = WD.t + (r === 'blocked' ? 5 : 60);
 }
 function wdProx() {
   const px = WD.px; if (!px) return; const p = WD.pl; let nb = null, nd = 1e9;
-  for (const b of wdData().b) { const d = Math.hypot(p.x - b.x, p.z - b.y); if (d < nd) { nd = d; nb = b; } }
-  if (!nb || nd > W_HEAR) { px.s = 0; if (px.on) wdProxStop(); return; }
-  if (WD.tb || WD.cine || WD.anim || WD.map || WD.bag || S.set.wdMute || S.set.sound === false) { if (px.on) wdProxStop(); return; }
-  if (px.on) { if (px.s !== nb.s) { wdProxStop(); return; } try { AU.volume = Math.max(.1, 1 - nd / W_HEAR) * (WD.t < (WD.duck || 0) ? .35 : 1); } catch (e) { } return; }
-  if (px.s === nb.s) return;                              // در همین ورود یک بار پخش شده
-  px.s = nb.s; if (WD.t < (px.cool[nb.s] || 0)) return;
+  for (const b of wdData().b) {
+    const d = Math.hypot(p.x - b.x, p.z - b.y); if (d < nd) { nd = d; nb = b; }
+    if (d > 10 && px.done[b.s]) { px.done[b.s] = false; px.heard[b.s] = false; }   // بعد از دور شدن و برگشتن دوباره پخش می‌شود
+  }
+  if (WD.tb || WD.cine || WD.anim || S.set.wdMute || S.set.sound === false) { if (px.on) wdProxStop(); return; }
+  if (!nb || nd > W_FAR) { if (px.on) wdProxStop(); return; }
+  if (px.on && px.s !== nb.s) wdProxStop();
+  if (px.on) {
+    const v = Math.max(0, 1 - nd / 10) * (WD.t < (WD.duck || 0) ? .35 : 1); try { AU.volume = v; } catch (e) { } if (nd <= 10) px.heard[nb.s] = true; return;
+  }
+  if (px.done[nb.s] || WD.t < (px.cool[nb.s] || 0)) return;
   wdProxPlay(nb).catch(() => { });
 }
 function wdMap() {
   if (WD.tb || WD.cine || WD.bag) return; WD.map = !WD.map; WD.msel = null; WD.mt = null; WD.ret = .6; WD.ptr.clear(); WD.mvec = { x: 0, y: 0 }; WD.mc = { x: Math.max(-52, Math.min(52, WD.pl.x)), z: Math.max(-52, Math.min(52, WD.pl.z)) };
-  const e = $('#wd'); if (e) e.classList.toggle('map', WD.map); wdProxStop(); wdMapUI();
+  const e = $('#wd'); if (e) e.classList.toggle('map', WD.map); wdMapUI();
   if (WD.map) { const n = wdData().b.filter(wdDone).length; wdTip(n ? 'نقشه: برجِ کامل‌شده را لمس کن تا جابه‌جایش کنی. با کشیدن، نقشه را بلغزان' : 'نقشه: هنوز سورهٔ کامل نداری. با کشیدن نقشه را بلغزان'); } else wdTip('');
   wdActBtn();
 }
