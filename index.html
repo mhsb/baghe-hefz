@@ -410,6 +410,10 @@ main{position:relative;z-index:0}
 .wd-qd{position:absolute;inset:0;z-index:9;background:rgba(22,50,79,.55);display:grid;place-items:start center;padding:72px 16px 16px}.wd-qd[hidden]{display:none}
 .wd-qcard{background:#fff8e1;border-radius:24px;padding:22px 20px;text-align:center;max-width:420px;box-shadow:0 8px 0 #e0b64a}.wd-qemoji{font-size:2.6rem}.wd-qcard h2{margin:.3em 0}.wd-qcard p{line-height:1.9}
 
+.g3-stage{position:relative;height:min(62vh,520px);border-radius:22px;overflow:hidden;box-shadow:0 0 0 3px #fff,0 6px 0 var(--line);background:#8fd4ff;touch-action:none}
+.g3-stage canvas{width:100%;height:100%;display:block}
+.g3-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px}.g3-chips button{flex:none;background:#fff;border-radius:99px;padding:5px 14px;font-weight:700;box-shadow:0 0 0 2px var(--line)}.g3-chips .on{background:#2f9e6b;color:#fff;box-shadow:0 0 0 2px #2f9e6b}
+
 [hidden]{display:none!important}
 </style>
 </head>
@@ -845,6 +849,7 @@ VIEW.garden = () => {
     if (++rowN % 3 === 0 && i < PATH.length) beds += band();
   }
   return `<div class="stack"><h1>باغ من</h1>
+    <button class="btn gold" data-act="go" data-to="g3/${p.cur}">🌳 نمای سه‌بعدی باغ</button>
     <div class="card stat-grid"><div><b>${fa(t.l)}</b><span>آیهٔ کاشته‌شده</span></div><div><b>${fa(t.bloom)}</b><span>گل شکفته</span></div><div><b>${fa(t.due)}</b><span>تشنهٔ آب 💧</span></div></div>
     <div class="legend"><span>🥉 همه کاشته شد</span><span>🥈 همه جا افتاد</span><span>🥇 همه شکفت</span></div>
     <div class="farm" aria-label="نقشهٔ مزرعه؛ هر کرت یک سوره است"><div class="field">${beds}</div></div>
@@ -2692,6 +2697,137 @@ function rn3Draw() {
     const v = dyn(a); if (v) wdDrawV(g, v, W, Z0, I, I, .4);
   }
 }
+
+/* ============ نمای سه‌بعدی باغ (دیوراما) ============
+   یک سوره در هر بار: هر آیه یک گیاه مکعبی (مرحله‌های ۰ تا ۵ مثل باغ ساده)، با کشیدن می‌چرخد، با لمس گیاه برگهٔ آیه باز می‌شود.
+   همان موتور WebGL شهر حروف؛ اگر WebGL نبود پیام می‌دهد و باغ ساده می‌ماند. */
+const G3 = { loop: false, g: null, cv: null, sid: 0, yaw: .6, pit: .62, rad: 26, idle: 0, t: 0, last: 0, plants: [], ptr: new Map(), W: 0, H: 0, vp: null };
+const g3Hsl = (h, s, l) => { h /= 360; const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; };
+function g3Layout(sid) {
+  const n = byId[sid].v.length, cols = Math.min(n, Math.max(3, Math.ceil(Math.sqrt(n * 1.5)))), rows = Math.ceil(n / cols), sp = 2.7, out = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), c = i % cols, inRow = r < rows - 1 ? cols : n - cols * (rows - 1);
+    out.push({ a: i + 1, x: (c - (inRow - 1) / 2) * sp + (rnd(sid, i) - .5) * .5, z: (r - (rows - 1) / 2) * sp + (rnd(sid, i + 40) - .5) * .5, ph: rnd(sid, i + 90) * 6.28 });
+  }
+  return { list: out, w: cols * sp, d: rows * sp };
+}
+const g3Box = (a, cx, y, cz, sx, sy, sz, col, f) => wdBoxV(a, cx - sx / 2, y, cz - sz / 2, cx + sx / 2, y + sy, cz + sz / 2, col, f);
+function g3Setup(cv, sid) {
+  G3.cv = cv; G3.sid = sid; G3.g = null;
+  try { G3.g = wdGLInit(cv); } catch (e) { G3.g = null; }
+  if (!G3.g) return false;
+  const g = G3.g, gl = g.gl, wc = document.createElement('canvas'); wc.width = wc.height = 2; wc.getContext('2d').fillStyle = '#fff'; wc.getContext('2d').fillRect(0, 0, 2, 2);
+  G3.tex = { block: wdTexCanvas(g, wdBlockTex(), true), white: wdTexCanvas(g, wc, false) }; G3.dyn = gl.createBuffer();
+  gl.bindTexture(gl.TEXTURE_2D, G3.tex.block); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  const L = g3Layout(sid), a = [], hw = L.w / 2 + 1.6, hd = L.d / 2 + 1.6; G3.plants = L.list; G3.hw = hw; G3.hd = hd; G3.rad = Math.max(24, Math.max(hw, hd) * 2.6 + 12);
+  g3Box(a, 0, -.6, 0, 400, .6, 400, [.42, .78, .38], 'top');                                       // چمنزار
+  g3Box(a, 0, 0, 0, hw * 2 + 1.2, .22, hd * 2 + 1.2, [.62, .44, .26], 'top,px,nx,pz,nz');            // کرت خاکی
+  g3Box(a, 0, .22, 0, hw * 2, .06, hd * 2, [.5, .34, .2], 'top');
+  for (let x = -hw - .6; x <= hw + .6; x += 1.4) for (const z of [-hd - .6, hd + .6]) { g3Box(a, x, .22, z, .22, 1.1, .22, [.72, .52, .3]); }   // نرده
+  for (let z = -hd - .6; z <= hd + .6; z += 1.4) for (const x of [-hw - .6, hw + .6]) { g3Box(a, x, .22, z, .22, 1.1, .22, [.72, .52, .3]); }
+  for (const z of [-hd - .6, hd + .6]) { g3Box(a, 0, .55, z, hw * 2 + 1.4, .16, .12, [.78, .58, .34]); g3Box(a, 0, .9, z, hw * 2 + 1.4, .16, .12, [.78, .58, .34]); }
+  for (const x of [-hw - .6, hw + .6]) { g3Box(a, x, .55, 0, .12, .16, hd * 2 + 1.4, [.78, .58, .34]); g3Box(a, x, .9, 0, .12, .16, hd * 2 + 1.4, [.78, .58, .34]); }
+  for (let k = 0; k < 7; k++) g3Box(a, (k % 2 ? .5 : -.5) * .8, 0, hd + 1.3 + k * 1.1, 1.3, .12, .9, [.78, .76, .72], 'top');   // سنگ‌فرش جلوی در
+  L.list.forEach(p => g3Box(a, p.x, .28, p.z, 1.5, .16, 1.5, stageOf(sid, p.a) ? [.45, .3, .18] : [.78, .7, .6]));                 // پشتهٔ خاک هر آیه
+  const far = Math.max(hw, hd) + 5;
+  for (let k = 0; k < 34; k++) {                                                                     // درخت و بوته و گل و سنگ دور کرت
+    const an = rnd(sid, 500 + k) * 6.283, u = rnd(sid, 600 + k), r = k % 3 ? far + 3 + u * Math.max(2, G3.rad * .78 - far - 3) : G3.rad + 6 + u * 16, x = Math.cos(an) * r, z = Math.sin(an) * r, h = rnd(sid, 700 + k);
+    if (h < .45) { const th = 3 + h * 6; g3Box(a, x, 0, z, .8, th, .8, [.5, .36, .22]); g3Box(a, x, th - .5, z, 3.6, 1.8, 3.6, [.28, .66, .34]); g3Box(a, x, th + 1.2, z, 2.4, 1.4, 2.4, [.34, .72, .38]); g3Box(a, x, th + 2.4, z, 1.2, .9, 1.2, [.4, .78, .42]); }
+    else if (h < .65) { g3Box(a, x, 0, z, 1.8, 1.2, 1.8, [.25, .6, .27]); g3Box(a, x, 1.2, z, 1.1, .6, 1.1, [.3, .68, .3]); }
+    else if (h < .85) { const c = g3Hsl(FL[k % FL.length], .8, .63); for (let j = 0; j < 4; j++) { g3Box(a, x + j * .6 - .9, 0, z + (j % 2) * .5, .12, .7, .12, [.25, .6, .27]); g3Box(a, x + j * .6 - .9, .7, z + (j % 2) * .5, .4, .35, .4, c); } }
+    else g3Box(a, x, 0, z, 1.6, .9, 1.4, [.62, .62, .66]);
+  }
+  g3Box(a, far + 6, .02, -far * .2, 8, .15, 6, [.4, .72, .9], 'top'); g3Box(a, far + 6, .1, -far * .2, 8.6, .1, 6.6, [.8, .72, .5], 'top');   // برکه
+  for (let k = 0; k < 3; k++) { const x = (k - 1) * 70, z = -110 - k * 8, w = 40 + k * 6; for (let j = 0; j < 6; j++) { const h2 = w / 2 - j * w / 13; g3Box(a, x, j * 4, z, h2 * 2, 4, h2 * 2, j >= 4 ? [.95, .96, 1] : [.5 + j * .03, .6 + j * .03, .5 + j * .03]); } }   // تپه‌های دور
+  const c = []; for (let k = 0; k < 8; k++) { const x = (rnd(sid, 900 + k) - .5) * 160, z = (rnd(sid, 920 + k) - .5) * 160, y = 30 + rnd(sid, 940 + k) * 10; g3Box(c, x, y, z, 12, 2.2, 5, [1, 1, 1], 'top,bot,px,nx,pz,nz'); g3Box(c, x + 2, y + 2.2, z, 7, 1.8, 3.5, [1, 1, 1]); }
+  G3.stat = wdVBO(g, a); G3.clouds = wdVBO(g, c);
+  g3Resize(); return true;
+}
+function g3Resize() {
+  const st = $('#g3Stage'); if (!st || !G3.cv) return; const dpr = Math.min(2, window.devicePixelRatio || 1);
+  G3.W = st.clientWidth; G3.H = st.clientHeight; G3.cv.width = G3.W * dpr; G3.cv.height = G3.H * dpr;
+}
+function g3Plant(a, p, t, grow) {                         // یک گیاه مکعبی؛ مرحله ۰ فقط خاک است
+  const x = p.x, z = p.z, s = stageOf(G3.sid, p.a), due = isDue(G3.sid, p.a), hue = hueOf(G3.sid);
+  if (!s) return;
+  const k = grow, sway = Math.sin(t * 1.6 + p.ph) * .05, drop = due ? .28 : 0, ht = [0, .55, .95, 1.35, 1.7, 1.85][s] * k;
+  const stem = due ? [.55, .62, .25] : [.2, .6, .3], leaf = due ? [.6, .66, .26] : [.3, .72, .38], bx = h => (sway * h + drop * h * h * .5);
+  const seg = 4; for (let i = 0; i < seg; i++) { const y0 = ht * i / seg, h = ht / seg; g3Box(a, x + bx(y0), .34 + y0, z, .16, h + .01, .16, stem); }
+  const L = (y, dx, dz, w, d) => g3Box(a, x + dx + bx(y), .34 + y, z + dz, w, .1, d, leaf);
+  if (s >= 1) { const y = ht * .6; L(y, -.28, 0, .45, .22); L(y, .28, 0, .45, .22); }
+  if (s >= 2) { const y = ht * .35; L(y, 0, -.3, .22, .45); L(y, 0, .3, .22, .45); }
+  if (s >= 3) { const y = ht * .8; L(y, -.4, .1, .6, .26); L(y, .4, -.1, .6, .26); }
+  const top = .34 + ht, tx = x + bx(ht);
+  if (s === 4) { const pc = g3Hsl(hue, .7, .5); g3Box(a, tx, top - .05, z, .4, .34, .4, [.25, .62, .3]); g3Box(a, tx, top + .22, z, .36, .4, .36, pc); }
+  if (s >= 5) {
+    const pc = g3Hsl(hue, .8, .63), pd = g3Hsl(hue, .7, .5);
+    g3Box(a, tx, top, z, .34, .34, .34, [1, .83, .36]);
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d, i) => g3Box(a, tx + d[0] * .4, top - .04, z + d[1] * .4, .42, .12, .42, i % 2 ? pc : pd));
+    [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(d => g3Box(a, tx + d[0] * .32, top + .02, z + d[1] * .32, .3, .1, .3, pc));
+  }
+  if (due) { const by = top + .7 + Math.sin(t * 3 + p.ph) * .12; g3Box(g3b, tx, by, z, .26, .26, .26, [.35, .7, 1]); g3Box(g3b, tx, by + .26, z, .14, .16, .14, [.5, .8, 1]); }
+  const x0 = P().ay[key(G3.sid, p.a)]; if (x0 && x0.t === today()) { const by = top + .55 + Math.sin(t * 2.4 + p.ph) * .1, w = .24 + .1 * Math.abs(Math.sin(t * 3)); g3Box(g3b, tx, by, z, w, .24, w, [1, .85, .3]); }
+  G3.proj.push({ a: p.a, x: tx, y: top * .6 + .3, z });
+}
+let g3a = null, g3b = null;                                  // آرایه‌های موقت هر فریم (گیاه / نشانه‌های درخشان)
+function g3Draw(dt) {
+  const g = G3.g, gl = g.gl, cv = G3.cv; if (!g || !G3.W) return;
+  G3.t += dt; G3.idle += dt; if (G3.idle > 3.5 && G3.ptr.size === 0) G3.yaw += dt * .12;
+  const r = G3.rad * (G3.zoom || 1), cx = 0, cy = 1.2, cz = 0, cp = Math.cos(G3.pit), eye = [cx + Math.sin(G3.yaw) * cp * r, cy + Math.sin(G3.pit) * r, cz + Math.cos(G3.yaw) * cp * r];
+  gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const vp = m4.mul(m4.persp(.85, G3.W / G3.H, .5, 400), m4.look(eye, [cx, cy, cz])); G3.vp = vp;
+  gl.uniformMatrix4fv(g.U.vp, false, new Float32Array(vp)); gl.uniform3fv(g.U.eye, eye); gl.uniform1f(g.U.fz, 2.2);
+  const I = [1, 1, 1], Z0 = [0, 0, 0], BL = G3.tex.block, W = G3.tex.white;
+  wdDrawV(g, G3.stat, BL, Z0, I, I); wdDrawV(g, G3.clouds, BL, [(G3.t * 1.2) % 160 - 80, 0, 0], I, I, .12);
+  g3a = []; g3b = []; G3.proj = [];
+  const grow = k => Math.min(1, Math.max(0, (G3.t - .06 * k) * 2.2)), pop = v => v < 1 ? 1 + Math.sin(v * Math.PI) * .25 : 1;
+  G3.plants.forEach((p, i) => { const k = grow(i); g3Plant(g3a, p, G3.t, k * pop(k)); });
+  const up = arr => { if (!arr.length) return null; gl.bindBuffer(gl.ARRAY_BUFFER, G3.dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW); return { b: G3.dyn, n: arr.length / 8 }; };
+  let v = up(g3a); if (v) wdDrawV(g, v, W, Z0, I, I);
+  const b2 = []; for (let k = 0; k < 4; k++) { const an = G3.t * (.5 + k * .13) + k * 1.7, bx = Math.cos(an) * (G3.hw * .8), bz = Math.sin(an * 1.1) * (G3.hd * .8), by = 1.8 + Math.sin(G3.t * 2 + k) * .4, fl = Math.abs(Math.sin(G3.t * 14 + k)) * .22 + .05, col = g3Hsl(hueOf(G3.sid) + k * 40, .9, .6); g3Box(b2, bx - fl / 2 - .04, by, bz, fl, .05, .22, col); g3Box(b2, bx + fl / 2 + .04, by, bz, fl, .05, .22, col); g3Box(b2, bx, by, bz, .06, .06, .3, [.2, .15, .1]); }   // پروانه‌ها
+  v = up(b2); if (v) wdDrawV(g, v, W, Z0, I, I, .2);
+  v = up(g3b); if (v) wdDrawV(g, v, W, Z0, I, I, .45);
+}
+function g3Pick(cx, cy) {
+  const st = $('#g3Stage').getBoundingClientRect(), vp = G3.vp; if (!vp) return;
+  let best = null, bd = 1e9;
+  for (const p of G3.proj || []) {
+    const o = [0, 1, 2, 3].map(i => vp[i] * p.x + vp[4 + i] * p.y + vp[8 + i] * p.z + vp[12 + i]); if (o[3] <= 0) continue;
+    const sx = st.left + (o[0] / o[3] * .5 + .5) * st.width, sy = st.top + (1 - (o[1] / o[3] * .5 + .5)) * st.height, d = Math.hypot(sx - cx, sy - cy), lim = Math.max(26, 260 / o[3]);
+    if (d < lim && d < bd) { bd = d; best = p; }
+  }
+  if (!best) { for (const p of G3.plants) { const sp = G3.proj.find(q => q.a === p.a); } }
+  return best;
+}
+function g3Frame(now) {
+  if (R().name !== 'g3') { G3.loop = false; return; }
+  const cv = $('#g3cv'); if (!cv) { G3.loop = false; return; }
+  const dt = Math.min(.05, (now - (G3.last || now)) / 1000); G3.last = now;
+  if (G3.g && G3.cv === cv) g3Draw(dt); requestAnimationFrame(g3Frame);
+}
+VIEW.g3 = ([id]) => {
+  const p = P(), sid = byId[+id] ? +id : p.cur, ids = PATH.filter(s => s === sid || s === p.cur || surahStats(s).l > 0), st = surahStats(sid);
+  return `<div class="stack"><div class="row" style="gap:8px"><button class="btn ghost small" style="flex:none" data-act="go" data-to="garden" aria-label="بازگشت">→</button><h1 style="margin:0;flex:1">باغ سه‌بعدی · ${byId[sid].fa}</h1></div>
+    <div class="g3-chips">${ids.map(s => `<button class="${s === sid ? 'on' : ''}" data-act="go" data-to="g3/${s}">${byId[s].fa}</button>`).join('')}</div>
+    <div class="g3-stage" id="g3Stage"><canvas id="g3cv" aria-label="باغ سه‌بعدی سورهٔ ${esc(byId[sid].fa)}"></canvas></div>
+    <p class="muted" style="text-align:center;margin:0">با کشیدن انگشت باغ را بچرخان، گیاه‌ها را لمس کن 🌱 · 💧 یعنی تشنه است · ✨ یعنی امروز کاشته شده</p>
+    <div class="card stat-grid"><div><b>${fa(st.l)}</b><span>از ${fa(st.n)} آیه کاشته شده</span></div><div><b>${fa(st.b5)}</b><span>گل شکفته</span></div><div><b>${fa(st.due)}</b><span>تشنهٔ آب 💧</span></div></div></div>`;
+};
+VIEW.g3_after = ([id]) => {
+  const sid = byId[+id] ? +id : P().cur, st = $('#g3Stage'); if (!st) return;
+  if (!g3Setup($('#g3cv'), sid)) { st.innerHTML = '<p class="muted" style="padding:20px;text-align:center">دستگاهت از نمای سه‌بعدی پشتیبانی نمی‌کند؛ «باغ من» را ببین 🌳</p>'; return; }
+  G3.t = 0; G3.idle = 0; G3.zoom = .72; G3.pit = .7; G3.ptr.clear();
+  if (!G3.loop) { G3.loop = true; G3.last = 0; requestAnimationFrame(g3Frame); }
+  st.onpointerdown = e => { st.setPointerCapture(e.pointerId); G3.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); G3.idle = 0; };
+  st.onpointermove = e => {
+    const q = G3.ptr.get(e.pointerId); if (!q) return; G3.idle = 0;
+    if (G3.ptr.size === 2) { const o = [...G3.ptr.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(q.x - o.x, q.y - o.y); q.x = e.clientX; q.y = e.clientY; const d1 = Math.hypot(q.x - o.x, q.y - o.y); G3.zoom = Math.min(1.5, Math.max(.45, (G3.zoom || 1) * d0 / Math.max(10, d1))); return; }
+    G3.yaw -= (e.clientX - q.x) * .008; G3.pit = Math.min(1.35, Math.max(.2, G3.pit + (e.clientY - q.y) * .006)); q.x = e.clientX; q.y = e.clientY;
+  };
+  const end = e => { const q = G3.ptr.get(e.pointerId); G3.ptr.delete(e.pointerId); if (q && e.type === 'pointerup' && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) < 8 && G3.ptr.size === 0) { const p = g3Pick(e.clientX, e.clientY); if (p) sheet(G3.sid, p.a); } };
+  st.onpointerup = end; st.onpointercancel = end; st.onwheel = e => { e.preventDefault(); G3.zoom = Math.min(1.5, Math.max(.45, (G3.zoom || 1) * (1 + Math.sign(e.deltaY) * .08))); };
+};
+window.addEventListener('resize', () => { if (R().name === 'g3') g3Resize(); });
 
 /* ============ حالت آزمایشی والدین ============
    یک پروفایل موقت فقط در حافظه است؛ هیچ‌چیز از آن در S.profiles یا localStorage نمی‌نشیند.
