@@ -62,7 +62,7 @@ function aleBegin(id) {
 }
 function aleOthers(id, n = 1) { const base = (aleItem(id) || {}).base || id; return shuffle(Object.keys(ALE_ITEMS).filter(k => k !== id && k !== base && ALE_ITEMS[k].t === 'letter')).slice(0, n); }
 function aleEnter() {
-  const ph = ALE.steps[ALE.si]; ALE.qi = 0; ALE.first = 0; ALE.tried = false; ALE.bad = []; ALE.st = {}; ALE.list = null;
+  const ph = ALE.steps[ALE.si]; ALE.qi = 0; ALE.first = 0; ALE.tried = false; ALE.bad = []; ALE.st = {}; ALE.list = null; ALE.sel = null;
   if (ph === 'rev') ALE.list = ALE.L.review.slice(0, 4).map((r, i) => { const o = aleOthers(r)[0] || 'star'; return i % 2 ? { k: 'see', show: r, opts: [r, o] } : { k: 'hear', say: r, opts: [r, o] }; });
   if (ph === 'chk') ALE.list = ALE.retried ? shuffle(ALE.L.checks) : ALE.L.checks;
   if (ph === 'asm') ALE.list = ALE.L.assess.map(r => ({ k: 'hear', say: r, opts: [r, ...aleOthers(r)] }));
@@ -96,7 +96,7 @@ function aleOptHtml(id, extra = '') { return `<button class="ale-opt${ALE.bad.in
 function aleCheckView() {
   const q = ALE.list[ALE.qi]; let head = '', opts = '';
   if (q.k === 'hear') { head = `<button class="ale-spk big" data-act="aleSay" data-s="${q.say}" aria-label="بشنو">🔊</button>`; opts = shuffleOnce(q.opts).map(o => aleOptHtml(o)).join(''); }
-  else if (q.k === 'see') { head = `<div class="ale-big sm">${aleItem(q.show).ch}</div>`; opts = shuffleOnce(q.opts).map(o => aleOptHtml(o, `<span class="ale-ch">🔊</span>`)).join(''); }
+  else if (q.k === 'see') { head = `<div class="ale-big sm">${aleItem(q.show).ch}</div>`; opts = shuffleOnce(q.opts).map((o, i) => `<button class="ale-opt ale-hear c${i}${ALE.bad.includes(o) ? ' gone' : ''}${ALE.sel === o ? ' sel' : ''}" data-act="aleHear" data-v="${o}" ${ALE.bad.includes(o) ? 'disabled' : ''}><span class="ale-ch">🔊</span></button>`).join('') + `<div class="ale-cf"><button class="ale-go" id="aleCf" data-act="aleConfirm" aria-label="این است" ${ALE.sel ? '' : 'disabled'}>✔</button></div>`; }
   else if (q.k === 'q') { head = `<div class="ale-big sm">${q.icon}</div><button class="ale-spk" data-act="aleSay" data-s="${q.snd}" aria-label="بشنو">🔊</button>`; opts = shuffleOnce(q.opts).map(o => aleOptHtml(o)).join(''); }
   else { head = `<button class="ale-spk big" data-act="aleSay" data-s="${q.target}" aria-label="بشنو">🔊</button>`; opts = shuffleOnce(q.pool).map(o => aleOptHtml(o)).join(''); }
   return `<div class="ale-c">${head}<div class="ale-opts n${(q.opts || q.pool).length}">${opts}</div></div>`;
@@ -169,17 +169,16 @@ const ALE_ACT = {
   aleSay: el => { aleSnd(el.dataset.s); },
   aleAns: el => {
     const q = ALE.list[ALE.qi], v = el.dataset.v, right = q.k === 'hear' ? q.say : q.k === 'see' ? q.show : q.k === 'q' ? q.right : q.target;
-    if (q.k === 'see') aleSnd(v);
     if (v === right) {
       if (!ALE.tried) ALE.first++; else if (ALE.steps[ALE.si] === 'asm') ALE.weakSet.add(right); el.classList.add('ok'); aleChime(784); const my = ALE.tok;
       setTimeout(() => {
-        if (!aleOk() || ALE.tok !== my) return; ALE.qi++; ALE.tried = false; ALE.bad = [];
+        if (!aleOk() || ALE.tok !== my) return; ALE.qi++; ALE.tried = false; ALE.bad = []; ALE.sel = null;
         if (ALE.qi < ALE.list.length) { ALE.auto = ALE.steps[ALE.si]; draw(); return; }
         const ph = ALE.steps[ALE.si];
         if (ph === 'chk' && ALE.first < 2) { if (!ALE.retried) { ALE.retried = true; ALE.si--; aleEnter(); draw(); return; } ALE.weak = true; }
         aleNext();
       }, 700);
-    } else { if (ALE.steps[ALE.si] === 'asm') ALE.weakSet.add(right); ALE.tried = true; ALE.bad.push(v); el.classList.add('no'); setTimeout(() => aleSnd('again'), 150); setTimeout(() => aleOk() && draw(), 450); }
+    } else { if (ALE.steps[ALE.si] === 'asm') ALE.weakSet.add(right); ALE.tried = true; ALE.bad.push(v); ALE.sel = null; el.classList.add('no'); setTimeout(() => aleSnd('again'), 150); setTimeout(() => aleOk() && draw(), 450); }
   },
   aleHunt: el => {
     const t = ALE.st.tiles[+el.dataset.i]; if (t[2]) return;
@@ -215,6 +214,8 @@ function aleActView2(a) {
   return '';
 }
 Object.assign(ALE_ACT, {
+  aleHear: el => { ALE.sel = el.dataset.v; aleSnd(el.dataset.v); document.querySelectorAll('.ale-hear').forEach(b => b.classList.toggle('sel', b === el)); const c = $('#aleCf'); if (c) c.disabled = false; },
+  aleConfirm: () => { if (!ALE.sel) return; const el = document.querySelector('.ale-hear.sel'); if (el) ALE_ACT.aleAns({ dataset: { v: ALE.sel }, classList: el.classList }); },
   aleDot: el => { if (el.classList.contains('hit')) return; el.classList.add('hit'); aleChime(880); if (--ALE.st.dl <= 0) { const my = ALE.tok; ALE.tr++; ALE.st.dm = 0; setTimeout(() => { if (!aleOk() || ALE.tok !== my) return; if (ALE.tr >= ALE.act.times) aleNext(); else draw(); }, 600); } },
   aleMem: el => {
     const st = ALE.st, i = +el.dataset.i, c = st.cards[i]; if (c.ok || st.open.includes(i) || st.open.length >= 2) return;
