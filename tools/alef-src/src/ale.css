@@ -1,0 +1,24 @@
+/* الفبا: درس‌ها */
+.ale-tier{margin:6px 0 4px;font-weight:800;color:var(--muted)}
+.ale-path{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;direction:rtl}
+.ale-node{background:#fff;border-radius:20px;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--line),0 4px 0 var(--line);font-family:var(--quran);font-size:1.7rem;line-height:1.2}
+.ale-node small{font-family:var(--ui);font-size:.8rem}.ale-node.dn{background:#e3f6ea;box-shadow:0 0 0 3px var(--leaf),0 4px 0 var(--leaf-d)}.ale-node.lk{opacity:.45}
+.ale-pls{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.ale-pl{font-family:var(--quran);font-size:1.8rem;background:#fff0f4;border-radius:14px;padding:0 12px}
+.ale{display:flex;flex-direction:column;min-height:82vh}.ale-top{display:flex;align-items:center;gap:12px}.ale-dots{display:flex;gap:6px;flex:1;justify-content:center}
+.ale-dots i,.ale-dots2 i{width:12px;height:12px;border-radius:50%;background:#cfe3da}.ale-dots i.c{background:var(--gold)}.ale-dots i.d,.ale-dots2 i.d{background:var(--leaf)}.ale-dots2{display:flex;gap:8px;justify-content:center}
+.ale-c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+.ale-guide{font-size:7rem;animation:aleBob 1.6s ease-in-out infinite}@keyframes aleBob{50%{transform:translateY(-8px)}}
+.ale-big{font-family:var(--quran);font-size:11rem;line-height:1.2;color:var(--leaf-d)}.ale-big.sm{font-size:6rem}.ale-big.pop{animation:pop .4s}.ale-pic{font-size:4.5rem}
+.ale-spk{font-size:2.6rem;width:84px;height:84px;border-radius:50%;background:#e8f4fb;box-shadow:0 5px 0 #b9d9ec}.ale-spk.big{font-size:3.6rem;width:116px;height:116px}
+.ale-go{font-size:2.4rem;width:84px;height:84px;border-radius:50%;background:var(--leaf);color:#fff;box-shadow:0 5px 0 var(--leaf-d)}
+.ale-opts{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}.ale-opt{background:#fff;border-radius:24px;min-width:104px;height:116px;padding:0 14px;box-shadow:0 0 0 2px var(--line),0 5px 0 var(--line);transition:transform .08s}
+.ale-opt.ok{background:#d9f5e3;box-shadow:0 0 0 4px var(--leaf);transform:scale(1.06)}.ale-opt.no{animation:shake .35s;background:#fde4e2}.ale-opt.gone{opacity:.25}
+.ale-ch{font-family:var(--quran);font-size:3.4rem;line-height:1.5}.ale-ch.big{font-size:6.5rem}
+.ale-tr{width:min(70vw,260px);background:#fffaf0;border-radius:28px;box-shadow:0 0 0 3px #ecd9a8;touch-action:none}
+.ale-tr .g{fill:none;stroke:#caa;stroke-width:9;stroke-dasharray:1 14;stroke-linecap:round}.ale-tr .p{fill:none;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.ale-tr .c0{stroke:#2f9e6b}.ale-tr .c1{stroke:#3b9ad9}.ale-tr .c2{stroke:#e8577d}
+.ale-hunt{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%}.ale-t{background:#fff;border-radius:20px;aspect-ratio:1;box-shadow:0 0 0 2px var(--line),0 4px 0 var(--line)}.ale-t.f{background:#fff3c4;box-shadow:0 0 0 3px var(--gold)}.ale-t.no{animation:shake .35s}.ale-t .ale-ch{font-size:2.8rem}
+.ale-slot{width:150px;height:200px;border-radius:26px;border:4px dashed #cbb;display:grid;place-items:center;opacity:.9}.ale-slot .ale-ch{opacity:.2}.ale-slot.ok{border-color:var(--leaf);border-style:solid;background:#e3f6ea}.ale-slot.ok .ale-ch{opacity:1;color:var(--leaf-d)}
+.ale-piece{width:120px;height:160px;display:grid;place-items:center;background:#fff;border-radius:24px;box-shadow:0 0 0 3px var(--leaf),0 6px 0 var(--leaf-d);touch-action:none;cursor:grab}
+.ale-ay{font-size:2.2rem}.ale-wd{display:inline-block}.ale-wd b.gold{color:#d49a00;font-weight:400;background:#fff3c4;border-radius:8px;cursor:pointer}
+.ale-plant{font-size:5rem;animation:pop .5s}
