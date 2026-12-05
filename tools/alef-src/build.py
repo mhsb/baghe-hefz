@@ -11,13 +11,16 @@ assert '</script' not in js.lower() and '</style' not in css.lower()
 print('ok')
 
 import subprocess, json
-js_=rd('ale-data.js')+"\nconsole.log(JSON.stringify({L:ALE_LESSONS,I:ALE_ITEMS}))"
+js_=rd('ale-data.js')+"\nconsole.log(JSON.stringify({s:aleSoundIds(),n:Object.fromEntries(Object.entries(ALE_ITEMS).map(([k,v])=>[k,v.ch])),sn:ALE_SND}))"
 d=json.loads(subprocess.run(['node','-e',js_],capture_output=True,text=True,check=True).stdout)
-ids={'welcome':'سلام و خوشامد گرم راهنما (۲–۳ ثانیه)','again':'«دوباره گوش کن» ملایم و مهربان','good':'تشویق شاد کوتاه (آفرین!)','bell':'صدای زنگ (افکت)'}
-for L in d['L'].values():
-    for r in L['review']+[L['new']]:
-        it=d['I'].get(r); ids[r]=f"نام {it['ch']} — یک بار، واضح و آرام (برنامه خودش سه بار پخش می‌کند)" if it else r
-rows=''.join(f"| `{k}.mp3` | {v} |\n" for k,v in ids.items())
-md="# فهرست صداهای لازم برای ضبط (الفبای قرآن)\n\nفایل‌ها را با همین نام و قالب mp3 در پوشهٔ `audio/alef/` بگذارید؛ برنامه خودکار پیدا می‌کند. تا وقتی فایلی نباشد، فقط یک زنگ ملایم پخش می‌شود.\nضبط باید توسط قاری یا مربی قرآن انجام و تأیید شود (تلفظ مخرج‌ها، به‌ویژه جفت‌های دشوار برای فارسی‌زبان).\n\n| فایل | توضیح |\n|---|---|\n"+rows
+def desc(k,why):
+    if k in d['sn']: return d['sn'][k]
+    if '-' in k and k.split('-')[0] in d['n']:
+        import re
+        l,v=k.split('-'); return 'هجا: '+d['n'][l]+{'a':'\u064E','i':'\u0650','u':'\u064F'}[v]+' — یک بار، کوتاه و روشن'
+    return 'نام '+d['n'][k]+' — یک بار، واضح و آرام (برنامه خودش سه بار پخش می‌کند)'
+rows=''.join(f"| `{k}.mp3` | {desc(k,w)} | {w} |\n" for k,w in d['s'].items())
+md="# فهرست صداهای لازم برای ضبط (الفبای قرآن)\n\nفایل‌ها را با همین نام و قالب mp3 در پوشهٔ `audio/alef/` بگذارید؛ برنامه خودکار پیدا می‌کند. تا وقتی فایلی نباشد، فقط یک زنگ ملایم پخش می‌شود.\nضبط باید توسط قاری یا مربی قرآن انجام و تأیید شود (تلفظ مخرج‌ها، به‌ویژه جفت‌های دشوار برای فارسی‌زبان).\nفایل‌های alif/mim/nun/lam/waw/ya/ra فعلاً نمونهٔ موقت‌اند (audio/alef/SAMPLE.txt).\n\n| فایل | توضیح | کاربرد |\n|---|---|---|\n"+rows
 (OUT/'tools').mkdir(exist_ok=True); (OUT/'tools'/'alef-audio-list.md').write_text(md,encoding='utf8')
 (OUT/'audio'/'alef').mkdir(parents=True,exist_ok=True); (OUT/'audio'/'alef'/'README.txt').write_text("فایل‌های صوتی درس‌های الفبا اینجا قرار می‌گیرند. فهرست: tools/alef-audio-list.md\n",encoding='utf8')
+print(len(d['s']),'sounds')
