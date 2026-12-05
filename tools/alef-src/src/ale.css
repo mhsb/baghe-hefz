@@ -29,3 +29,5 @@
 .ale-bal{display:flex;gap:6px;justify-content:center}.ale-bal i{width:36px;height:46px;border-radius:50% 50% 48% 48%}.ale-opt.basket{min-width:120px}
 .ale-hear{position:relative;border-top:10px solid var(--bc,#ccc)}.ale-hear.c0{--bc:#e8577d}.ale-hear.c1{--bc:#3b9ad9}.ale-hear.c2{--bc:#f2b233}
 .ale-hear.sel{background:#fff3c4;box-shadow:0 0 0 4px var(--gold);transform:scale(1.06)}.ale-hear.ok{background:#d9f5e3}.ale-cf{width:100%;display:flex;justify-content:center;margin-top:6px}.ale-go:disabled{opacity:.35;box-shadow:none}
+
+.ale-tr .bg{fill:#e9dfc4;stroke:none}
