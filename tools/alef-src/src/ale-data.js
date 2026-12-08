@@ -5,7 +5,7 @@ const ALE_PLAN = [   // شناسه، برچسب کاشی
   ['3-1', 'د'], ['3-2', 'ذ'], ['3-3', '🙆'], ['3-4', 'س'], ['3-5', 'ش'], ['3-6', '🔗'], ['3-7', 'ج'], ['3-8', 'ح'], ['3-9', 'خ'], ['3-10', '🔚'],
   ['4-1', 'ز'], ['4-2', 'ث'], ['4-3', 'مْ'], ['4-4', 'ص'], ['4-5', 'ض'], ['4-6', 'مّ'], ['4-7', 'ط'], ['4-8', 'ظ'], ['4-9', 'مٌ'], ['4-10', 'غ']];
 const ALE_SHAPES = { circle: { ch: '●' }, tri: { ch: '▲' }, star: { ch: '⭐' }, bell: { ch: '🔔' } };
-const ALE_VOW = { a: 'َ', i: 'ِ', u: 'ُ' };
+const ALE_VOW = { a: '\u064E', i: '\u0650', u: '\u064F', aa: '\u064E\u0627', uu: '\u064F\u0648', ii: '\u0650\u064A', an: '\u064B', un: '\u064C', in: '\u064D' };
 const ALE_ITEMS = {   // t: letter|sign ؛ pic: تشبیه تصویری ؛ path: مسیر ردیابی (بوم ۱۰۰×۱۶۰) ؛ dots: نقطه‌ها ؛ dp: جای نقطه (up|down|none)
   alif: { t: 'letter', ch: 'ا', pic: '🪵', dp: 'none' },
   mim: { t: 'letter', ch: 'م', pic: '🎈', dp: 'none' },
@@ -20,7 +20,7 @@ if (typeof ALE_GLYPH !== 'undefined') for (const k in ALE_GLYPH) Object.assign(A
 const ALE_SIGN = { fat: 'a', kas: 'i', dam: 'u' };
 function aleItem(id) {
   if (ALE_ITEMS[id]) return ALE_ITEMS[id]; if (ALE_SHAPES[id]) return ALE_SHAPES[id];
-  const m = /^(\w+)-([aiu])$/.exec(id); const b = m && ALE_ITEMS[m[1]];
+  const m = /^(\w+)-(aa|uu|ii|an|un|in|a|i|u)$/.exec(id); const b = m && ALE_ITEMS[m[1]];
   return b && b.t === 'letter' ? { t: 'syl', ch: b.ch + ALE_VOW[m[2]], base: m[1], v: m[2] } : null;
 }
 const S_ = (L, ...v) => v.map(x => L + '-' + x);

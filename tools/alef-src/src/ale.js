@@ -18,11 +18,12 @@ function aleChime(f = 660) {
     o.connect(g); g.connect(ALE_AC.destination); o.start(t); o.stop(t + .45);
   } catch (e) { }
 }
-function aleSnd(id) {
+function aleSnd(id, alt) {   // اگر صدای id نبود و alt داشتیم (یا id نام علامت بود)، صدای جایگزین پخش می‌شود
+  alt = alt || (ALE_SIGN[id] ? 'mim-' + ALE_SIGN[id] : null);
   return new Promise(res => {
     if (S.set.sound === false) return res('mute');
-    const miss = () => { ALE_MISS.add(id); aleChime(); setTimeout(() => res('miss'), 450); };
-    if (ALE_MISS.has(id)) { aleChime(); return setTimeout(() => res('miss'), 450); }
+    const miss = () => { ALE_MISS.add(id); if (alt) return aleSnd(alt).then(res); aleChime(); setTimeout(() => res('miss'), 450); };
+    if (ALE_MISS.has(id)) { if (alt) return aleSnd(alt).then(res); aleChime(); return setTimeout(() => res('miss'), 450); }
     stopAudio(); const a = ALE_AU; a.onended = () => res('ok'); a.onerror = miss; a.src = 'audio/alef/' + id + '.mp3';
     const p = a.play(); if (p && p.catch) p.catch(e => { if (e && e.name !== 'NotAllowedError') miss(); else res('blocked'); });
   });
@@ -197,7 +198,7 @@ function aleActAuto(a, st) {
   const my = ALE.tok;
   if (a.k === 'say') setTimeout(() => aleOk() && aleSnd(a.ids[st.i]), 250);
   if (a.k === 'rhythm') setTimeout(() => aleOk() && aleSnd(a.seq[st.i]), 250);
-  if (a.k === 'mark') { const p = st.pairs[st.i]; setTimeout(() => aleOk() && aleSnd(p[1]), 250); }
+  if (a.k === 'mark') { const p = st.pairs[st.i]; setTimeout(() => aleOk() && aleSnd(p[1], p[0] + '-' + ALE_SIGN[p[1]]), 250); }
   if (a.k === 'sort') setTimeout(() => aleOk() && aleSnd(st.items[st.i]), 250);
   if (a.k === 'listen') (async () => { const [x, y] = a.pairs[st.i]; await sleep(300); if (!aleOk() || ALE.tok !== my) return; await aleSnd(x); await sleep(300); if (!aleOk() || ALE.tok !== my) return; await aleSnd(y); })();
 }
