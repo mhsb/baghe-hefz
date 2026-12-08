@@ -49,12 +49,12 @@ const ALE_LESSONS = {
   '1-4': {
     id: '1-4', tier: 1, order: 4, review: ['mim', 'mim-a', 'alif'], new: 'nun',
     checks: [hearQ('nun', 'mim'), seeQ('nun-a', 'mim-a'), findQ('nun', 'alif', 'mim')],
-    activities: [{ k: 'trace', item: 'nun', times: 3 }, { k: 'sort', baskets: [{ id: 'up', ic: '⬆️●' }, { id: 'none', ic: '∅' }], items: ['alif', 'mim', 'nun', 'alif', 'nun', 'mim'] }, { k: 'rhythm', seq: ['alif-a', 'mim-a', 'nun-a'] }]
+    activities: [{ k: 'trace', item: 'nun', times: 3 }, { k: 'dots', items: ['nun', 'nun'] }, { k: 'rhythm', seq: ['alif-a', 'mim-a', 'nun-a'] }]
   },
   '1-5': {
     id: '1-5', tier: 1, order: 5, review: ['nun', 'fat', 'alif'], new: 'kas',
     checks: [{ k: 'q', snd: 'q-below', icon: '⬇️', opts: ['mim-i', 'mim-a'], right: 'mim-i' }, hearQ('mim-i', 'mim-a'), seeQ('nun-i', 'nun-a')],
-    activities: [{ k: 'mark', letters: ['alif', 'mim', 'nun'], signs: ['fat', 'kas'], pool: ['fat', 'kas'] }, { k: 'listen', pairs: [['mim-a', 'mim-a'], ['mim-a', 'mim-i'], ['nun-i', 'nun-i'], ['nun-a', 'nun-i']] }, { k: 'sort', baskets: [{ id: 'a', ic: '😮' }, { id: 'i', ic: '😁' }], items: ['mim-a', 'nun-i', 'alif-a', 'mim-i', 'nun-a', 'alif-i'] }, { k: 'say', ids: ['alif-i', 'mim-i', 'nun-i'] }]
+    activities: [{ k: 'mark', letters: ['alif', 'mim', 'nun'], signs: ['fat', 'kas'], pool: ['fat', 'kas'] }, { k: 'listen', pairs: [['mim-a', 'mim-a'], ['mim-a', 'mim-i'], ['nun-i', 'nun-i'], ['nun-a', 'nun-i']] }, { k: 'sort', baskets: [{ id: 'a', ic: '◌َ 😮' }, { id: 'i', ic: '◌ِ 😁' }], items: ['mim-a', 'nun-i', 'alif-a', 'mim-i', 'nun-a', 'alif-i'] }, { k: 'say', ids: ['alif-i', 'mim-i', 'nun-i'] }]
   },
   '1-6': {
     id: '1-6', tier: 1, order: 6, review: ['nun', 'kas', 'alif'], new: 'lam',
@@ -74,7 +74,7 @@ const ALE_LESSONS = {
   '1-9': {
     id: '1-9', tier: 1, order: 9, review: ['waw', 'kas', 'alif'], new: 'ya',
     checks: [hearQ('ya', 'waw'), { k: 'q', snd: 'q-dotdown', icon: '⬇️●', opts: ['ya', 'nun'], right: 'ya' }, seeQ('ya-i', 'ya-a')],
-    activities: [{ k: 'trace', item: 'ya', times: 3 }, { k: 'sort', baskets: [{ id: 'up', ic: '⬆️●' }, { id: 'down', ic: '⬇️●' }, { id: 'none', ic: '∅' }], items: ['nun', 'ya', 'alif', 'mim', 'ya', 'lam', 'nun'] }, { k: 'rhythm', seq: [...S_('ya', 'a', 'i', 'u'), ...S_('waw', 'a', 'i', 'u')] }]
+    activities: [{ k: 'trace', item: 'ya', times: 3 }, { k: 'dots', items: ['ya', 'nun', 'ya'] }, { k: 'rhythm', seq: [...S_('ya', 'a', 'i', 'u'), ...S_('waw', 'a', 'i', 'u')] }]
   },
   '1-10': {
     id: '1-10', tier: 1, order: 10, review: ['ya', 'waw-u', 'lam-i', 'nun-a'], new: 'ra',

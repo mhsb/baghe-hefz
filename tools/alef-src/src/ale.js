@@ -74,6 +74,7 @@ function aleEnter() {
     if (a.k === 'memory') ALE.st.cards = shuffle([...a.items.map(i => ({ id: i, t: 'c' })), ...a.items.map(i => ({ id: i, t: 's' }))]), ALE.st.open = [];
     if (a.k === 'mark') ALE.st.pairs = a.letters.flatMap(l => a.signs.map(sg => [l, sg]));
     if (a.k === 'sort') ALE.st.items = shuffle(a.items);
+    if (a.k === 'dots') ALE.st.placed = [], ALE.st.miss = 0;
   }
   ALE.auto = ph;
 }
@@ -106,7 +107,7 @@ function shuffleOnce(a) { const k = 'o' + ALE.qi + ALE.steps[ALE.si]; return ALE
 function aleActView() {
   const a = ALE.act, it = aleItem(a.item || a.target) || {};
   if (a.k === 'pick' || a.k === 'teacher') return aleCheckView();
-  if (['memory', 'mark', 'rhythm', 'say', 'sort', 'listen'].includes(a.k)) return aleActView2(a);
+  if (['memory', 'mark', 'rhythm', 'say', 'sort', 'listen', 'dots'].includes(a.k)) return aleActView2(a);
   if (a.k === 'trace') return `<div class="ale-c"><svg id="aleTr" class="ale-tr" viewBox="0 0 100 160" aria-label="ردیابی"><path class="bg" d="${it.bg}" fill-rule="evenodd"/><path id="aleG" d="${it.path}" class="${ALE.st.dm ? 'full c' + (ALE.tr % 3) : 'g'}"/>${ALE.st.dm ? it.dots.map((d, i) => `<circle class="dot" data-act="aleDot" cx="${d[0]}" cy="${d[1]}" r="11"/>`).join('') : `<polyline id="aleP" class="p c${ALE.tr % 3}" points=""/>`}</svg><div class="ale-dots2">${[0, 1, 2].map(i => `<i class="${i < ALE.tr ? 'd' : ''}"></i>`).join('')}</div></div>`;
   if (a.k === 'hunt') {
     if (!ALE.st.tiles) { const t = []; for (let i = 0; i < a.n; i++) t.push([a.target, 1]); while (t.length < 12) t.push([pick(a.decoys), 0]); ALE.st.tiles = shuffle(t); }
@@ -130,8 +131,8 @@ function aleAfter() {
     if (ph === 'act') return;
   }
   if (ph === 'intro' && ALE.auto) { ALE.auto = ''; setTimeout(() => aleOk() && aleSnd('welcome'), 300); }
-  if (ph === 'act') { const a = ALE.act, st = ALE.st; if (ALE.auto && ['say', 'rhythm', 'mark', 'sort', 'listen'].includes(a.k)) { ALE.auto = ''; aleActAuto(a, st); }
-    if (a.k === 'trace' && !st.dm) aleTrace(); if (a.k === 'drag') aleDrag(); if (a.k === 'hunt' && ALE.auto) { ALE.auto = ''; setTimeout(() => aleOk() && aleSnd(a.target), 250); } }
+  if (ph === 'act') { const a = ALE.act, st = ALE.st; if (ALE.auto && ['say', 'rhythm', 'mark', 'sort', 'listen', 'dots'].includes(a.k)) { ALE.auto = ''; aleActAuto(a, st); }
+    if (a.k === 'trace' && !st.dm) aleTrace(); if (a.k === 'drag') aleDrag(); if (a.k === 'dots') aleDots(); if (a.k === 'hunt' && ALE.auto) { ALE.auto = ''; setTimeout(() => aleOk() && aleSnd(a.target), 250); } }
 }
 function aleTrace() {
   const svg = $('#aleTr'); if (!svg) return; const g = $('#aleG'), poly = $('#aleP'), len = g.getTotalLength(), pts = [];
@@ -200,6 +201,7 @@ function aleActAuto(a, st) {
   if (a.k === 'rhythm') setTimeout(() => aleOk() && aleSnd(a.seq[st.i]), 250);
   if (a.k === 'mark') { const p = st.pairs[st.i]; setTimeout(() => aleOk() && aleSnd(p[1], p[0] + '-' + ALE_SIGN[p[1]]), 250); }
   if (a.k === 'sort') setTimeout(() => aleOk() && aleSnd(st.items[st.i]), 250);
+  if (a.k === 'dots') setTimeout(() => aleOk() && aleSnd(a.items[st.i]), 250);
   if (a.k === 'listen') (async () => { const [x, y] = a.pairs[st.i]; await sleep(300); if (!aleOk() || ALE.tok !== my) return; await aleSnd(x); await sleep(300); if (!aleOk() || ALE.tok !== my) return; await aleSnd(y); })();
 }
 const ALE_BAL = ['#e8577d', '#3b9ad9'];
@@ -211,6 +213,8 @@ function aleActView2(a) {
   if (a.k === 'rhythm') return `<div class="ale-c"><div class="ale-rh">${a.seq.map((id, i) => `<button class="ale-rc${i === st.i ? ' cur' : i < st.i ? ' dn' : ''}" data-act="aleRh" data-i="${i}">${aleCard(id)}</button>`).join('')}</div><button class="ale-spk" data-act="aleSay" data-s="${a.seq[st.i]}" aria-label="بشنو">🔊</button></div>`;
   if (a.k === 'say') return `<div class="ale-c"><div class="ale-big sm">${aleItem(a.ids[st.i]).ch}</div><div class="row" style="gap:14px;justify-content:center"><button class="ale-spk" data-act="aleSay" data-s="${a.ids[st.i]}" aria-label="بشنو">🔊</button><button class="ale-go" data-act="aleSayOk" aria-label="گفتم">✔</button></div></div>`;
   if (a.k === 'sort') { const id = st.items[st.i]; return `<div class="ale-c"><button class="ale-spk" data-act="aleSay" data-s="${id}" aria-label="بشنو">🔊</button><div class="ale-big sm">${aleItem(id).ch}</div><div class="ale-opts">${a.baskets.map(b => `<button class="ale-opt basket" data-act="aleBasket" data-v="${b.id}"><span class="ale-ch">${b.ic}</span></button>`).join('')}</div></div>`; }
+  if (a.k === 'dots') { const id = a.items[st.i], it = aleItem(id), left = it.dots.length - st.placed.length;
+    return `<div class="ale-c"><button class="ale-spk" data-act="aleSay" data-s="${id}" aria-label="بشنو">🔊</button><svg id="aleDt" class="ale-tr" viewBox="0 0 100 160"><path class="body" d="${it.body}" fill-rule="evenodd"/>${st.placed.map(d => `<circle class="dot hit" cx="${d[0]}" cy="${d[1]}" r="${it.dots.length > 1 ? 6 : 9}"/>`).join('')}${st.miss >= 2 ? it.dots.filter(d => !st.placed.some(p => p[0] === d[0] && p[1] === d[1])).map(d => `<circle class="hintc" cx="${d[0]}" cy="${d[1]}" r="${it.dots.length > 1 ? 8 : 12}"/>`).join('') : ''}</svg><div class="ale-tray">${Array.from({ length: left }, () => '<span class="ale-dotp"></span>').join('')}</div></div>`; }
   if (a.k === 'listen') return `<div class="ale-c"><button class="ale-spk big" data-act="aleReplay" aria-label="دوباره">🔊</button><div class="ale-opts"><button class="ale-opt" data-act="aleSame" data-v="1">${aleBalloons(true)}</button><button class="ale-opt" data-act="aleSame" data-v="0">${aleBalloons(false)}</button></div></div>`;
   return '';
 }
@@ -248,3 +252,23 @@ Object.assign(ALE_ACT, {
     else { el.classList.add('no'); aleSnd('again'); setTimeout(() => el.classList.remove('no'), 400); }
   }
 });
+
+/* نقطه‌گذاری: نقطه‌های طلایی را بکش و روی جای درستشان بگذار */
+function aleDots() {
+  const svg = $('#aleDt'); if (!svg) return; const a = ALE.act, st = ALE.st, id = a.items[st.i], it = aleItem(id), my = ALE.tok;
+  document.querySelectorAll('.ale-dotp').forEach(el => {
+    let d = null;
+    el.onpointerdown = e => { d = { x: e.clientX, y: e.clientY }; el.style.transition = ''; try { el.setPointerCapture(e.pointerId); } catch (x) { } e.preventDefault(); };
+    el.onpointermove = e => { if (d) el.style.transform = `translate(${e.clientX - d.x}px,${e.clientY - d.y}px)`; };
+    const end = e => {
+      if (!d) return; d = null; const r = el.getBoundingClientRect(), p = svg.createSVGPoint(); p.x = r.left + r.width / 2; p.y = r.top + r.height / 2; const q = p.matrixTransform(svg.getScreenCTM().inverse());
+      const free = it.dots.filter(t => !st.placed.some(z => z[0] === t[0] && z[1] === t[1])); let best = null, bd = 1e9;
+      free.forEach(t => { const dd = Math.hypot(q.x - t[0], q.y - t[1]); if (dd < bd) { bd = dd; best = t; } });
+      if (best && bd < 26) {
+        st.placed.push(best); aleChime(784);
+        if (st.placed.length >= it.dots.length) { draw(); setTimeout(() => { if (!aleOk() || ALE.tok !== my) return; st.i++; st.placed = []; st.miss = 0; if (st.i >= a.items.length) aleNext(); else { ALE.auto = 'act'; draw(); } }, 900); } else draw();
+      } else { st.miss++; el.style.transition = 'transform .25s'; el.style.transform = ''; aleSnd('again'); if (st.miss === 2) draw(); }
+    };
+    el.onpointerup = el.onpointercancel = end;
+  });
+}

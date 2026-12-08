@@ -40,7 +40,14 @@ for n in (sys.argv[1:] or names):
     for c in find_contours(allm.astype(float),0.5):
         c=approximate_polygon(c,tolerance=1.8)
         bg+='M'+'L'.join('%s %s'%T(p[1],p[0]) for p in c)+'Z'
-    dd=[list(T(p.centroid[1],p.centroid[0])) for p in dots]
-    out[n]={'path':d,'dots':dd,'bg':bg}
+    body_d=''
+    for c in find_contours(bm.astype(float),0.5):
+        c=approximate_polygon(c,tolerance=1.8)
+        body_d+='M'+'L'.join('%s %s'%T(p[1],p[0]) for p in c)+'Z'
+    dd=[]
+    for p in dots:
+        y0_,x0_,y1_,x1_=p.bbox; w=x1_-x0_; h=y1_-y0_; k=2 if w/h>1.5 else 1
+        for j in range(k): dd.append(list(T(x0_+(j+.5)*w/k,(y0_+y1_)/2)))
+    out[n]={'path':d,'dots':dd,'bg':bg,'body':body_d}
     print(n,len(path),'pts ->',len(simp),'dots',dd)
 json.dump(out,open('glyph.json','w'),ensure_ascii=False)

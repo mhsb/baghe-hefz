@@ -31,3 +31,5 @@
 .ale-hear.sel{background:#fff3c4;box-shadow:0 0 0 4px var(--gold);transform:scale(1.06)}.ale-hear.ok{background:#d9f5e3}.ale-cf{width:100%;display:flex;justify-content:center;margin-top:6px}.ale-go:disabled{opacity:.35;box-shadow:none}
 
 .ale-tr .bg{fill:#e9dfc4;stroke:none}
+.ale-tr .body{fill:var(--leaf-d)}.ale-tr .hintc{fill:none;stroke:#f2b233;stroke-width:3;stroke-dasharray:4 4;animation:pop .8s infinite alternate}
+.ale-tray{display:flex;gap:18px;justify-content:center;min-height:70px}.ale-dotp{width:60px;height:60px;border-radius:50%;background:#ffd45e;box-shadow:0 0 0 3px #c9a23c,0 5px 0 #c9a23c;touch-action:none;cursor:grab;display:block}
