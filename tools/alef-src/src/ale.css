@@ -33,3 +33,9 @@
 .ale-tr .bg{fill:#e9dfc4;stroke:none}
 .ale-tr .body{fill:var(--leaf-d)}.ale-tr .hintc{fill:none;stroke:#f2b233;stroke-width:3;stroke-dasharray:4 4;animation:pop .8s infinite alternate}
 .ale-tray{display:flex;gap:18px;justify-content:center;min-height:70px}.ale-dotp{width:60px;height:60px;border-radius:50%;background:#ffd45e;box-shadow:0 0 0 3px #c9a23c,0 5px 0 #c9a23c;touch-action:none;cursor:grab;display:block}
+
+.ale-ch.aw{font-size:2.3rem}.ale-big.aw{font-size:5rem}.ale-big.sm.aw{font-size:4rem}
+.ale-steam{position:relative;width:min(70vw,260px);aspect-ratio:1;display:grid;place-items:center;background:#eaf6ff;border-radius:28px;box-shadow:0 0 0 3px #b9d9ec}
+.ale-steam canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:28px;touch-action:none}
+.ale-ay .gc{font-weight:400;cursor:pointer;border-radius:8px;padding:0 1px}.ale-ay .gc.gold{color:#d49a00;background:#fff3c4}.ale-ay .gc.no{animation:shake .35s}
+.ale-ch.fm{font-size:4.8rem}

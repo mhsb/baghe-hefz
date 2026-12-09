@@ -2,7 +2,8 @@
    هر درس: مرور ← مطلب جدید ← تثبیت ← تمرینات ← پایان (کاشت در باغچه).
    صدا: audio/alef/<شناسه>.mp3 ؛ اگر فایل نبود، فقط یک زنگ ملایم (جای‌نگهدار) پخش می‌شود. صدای مصنوعی تولید نمی‌شود. */
 const ALE_MK = /[ً-ٰٟۖ-ۭـ]/;
-const aleNorm = c => /[أإآٱ]/.test(c) ? 'ا' : c === 'ى' ? 'ي' : c;
+const aleNorm = c => /[أإآٱ]/.test(c) ? 'ا' : /[ىیي]/.test(c) ? 'ي' : c === 'ک' ? 'ك' : c;
+const aleHit = (c, it) => it.t === 'letter' ? aleNorm(c[0]) === it.ch : !!it.mk && new RegExp(it.mk).test(c.slice(1));
 const aleD = () => { const p = P(); if (!p.ale) p.ale = { done: {}, items: {} }; return p.ale; };
 function cleanAle(a) {
   const o = { done: {}, items: {} }; if (!a || typeof a !== 'object') return o;
@@ -18,8 +19,13 @@ function aleChime(f = 660) {
     o.connect(g); g.connect(ALE_AC.destination); o.start(t); o.stop(t + .45);
   } catch (e) { }
 }
-function aleSnd(id, alt) {   // اگر صدای id نبود و alt داشتیم (یا id نام علامت بود)، صدای جایگزین پخش می‌شود
-  alt = alt || (ALE_SIGN[id] ? 'mim-' + ALE_SIGN[id] : null);
+function aleAlt(id) {
+  if (ALE_SIGN[id]) return 'mim-' + ALE_SIGN[id]; if (id.includes('~')) return id.split('~')[0];
+  const w = ALE_WORDS[id]; return w ? w.alt : null;
+}
+function aleSnd(id, alt) {   // اگر صدای id نبود و alt داشتیم (یا id نام علامت/واژه/شکل بود)، صدای جایگزین پخش می‌شود
+  if (!id) return Promise.resolve('none');
+  id = ALE_ALIAS[id] || id; alt = alt || aleAlt(id);
   return new Promise(res => {
     if (S.set.sound === false) return res('mute');
     const miss = () => { ALE_MISS.add(id); if (alt) return aleSnd(alt).then(res); aleChime(); setTimeout(() => res('miss'), 450); };
@@ -28,7 +34,7 @@ function aleSnd(id, alt) {   // اگر صدای id نبود و alt داشتیم 
     const p = a.play(); if (p && p.catch) p.catch(e => { if (e && e.name !== 'NotAllowedError') miss(); else res('blocked'); });
   });
 }
-const aleCard = id => { const it = aleItem(id); return `<span class="ale-ch">${it.ch}</span>`; };
+const aleCard = id => { const it = aleItem(id); return `<span class="ale-ch${it.t === 'word' ? ' aw' : it.t === 'form' || it.t === 'sign' ? ' fm' : ''}">${it.ch}</span>`; };
 const aleGuide = (say = '') => `<div class="ale-guide" aria-hidden="true">🐥</div>`;
 const aleBar = () => `<div class="ale-top"><button class="btn ghost small" data-act="aleExit" style="width:auto">✕</button><div class="ale-dots">${aleSteps().map((s, i) => `<i class="${i < ALE.si ? 'd' : i === ALE.si ? 'c' : ''}"></i>`).join('')}</div></div>`;
 const aleSteps = () => ALE.steps;
@@ -61,7 +67,22 @@ function aleBegin(id) {
   ALE = { weakSet: new Set(), id, L, steps, si: 0, qi: 0, first: 0, tried: false, bad: [], retried: false, weak: false, list: null, ai: 0, st: {}, tok: ++aleTok };
   aleEnter(); go('alf/l/' + id); draw();
 }
-function aleOthers(id, n = 1) { const base = (aleItem(id) || {}).base || id; return shuffle(Object.keys(ALE_ITEMS).filter(k => k !== id && k !== base && ALE_ITEMS[k].t === 'letter')).slice(0, n); }
+function aleKnown() {   // آنچه کودک تا همین درس دیده است
+  const K = { L: [], S: [], C: [] };
+  for (const [id] of ALE_PLAN) { const l = ALE_LESSONS[id]; if (!l) continue; const n = ALE_ITEMS[l.new]; if (n) (n.t === 'letter' ? K.L : n.t === 'sign' ? K.S : K.C).push(l.new); if (id === ALE.id) break; }
+  return K;
+}
+function aleOthers(id, n = 1) {
+  const it = aleItem(id) || {}, K = aleKnown(); let pool = [];
+  if (it.t === 'letter') pool = K.L.filter(x => x !== id);
+  else if (it.t === 'syl') pool = K.L.filter(x => x !== it.base).map(x => x + '-' + it.v);
+  else if (it.t === 'form') pool = K.L.filter(x => x !== it.base).map(x => x + '~' + it.f);
+  else if (it.t === 'sign') pool = K.S.filter(x => x !== id && x !== 'tnw');
+  else if (it.t === 'concept') pool = K.C.filter(x => x !== id);
+  else if (it.t === 'word') pool = Object.keys(ALE_WORDS).filter(x => x !== id && ALE_WORDS[x].g === it.g);
+  if (!pool.length) pool = ['star'];
+  return shuffle(pool).slice(0, n);
+}
 function aleEnter() {
   const ph = ALE.steps[ALE.si]; ALE.qi = 0; ALE.first = 0; ALE.tried = false; ALE.bad = []; ALE.st = {}; ALE.list = null; ALE.sel = null;
   if (ph === 'rev') ALE.list = ALE.L.review.slice(0, 4).map((r, i) => { const o = aleOthers(r)[0] || 'star'; return i % 2 ? { k: 'see', show: r, opts: [r, o] } : { k: 'hear', say: r, opts: [r, o] }; });
@@ -72,7 +93,8 @@ function aleEnter() {
     if (a.k === 'pick') ALE.list = Array.from({ length: a.rounds }, (x, i) => { const r = a.items[i % a.items.length]; return { k: 'hear', say: r, opts: [r, ...shuffle(a.items.filter(z => z !== r)).slice(0, 2)] }; }).sort(() => Math.random() - .5);
     if (a.k === 'teacher') ALE.list = [{ k: 'see', show: a.item, opts: [a.item, a.said], pre: a.said }];
     if (a.k === 'memory') ALE.st.cards = shuffle([...a.items.map(i => ({ id: i, t: 'c' })), ...a.items.map(i => ({ id: i, t: 's' }))]), ALE.st.open = [];
-    if (a.k === 'mark') ALE.st.pairs = a.letters.flatMap(l => a.signs.map(sg => [l, sg]));
+    if (a.k === 'mark') ALE.st.pairs = a.words ? a.words.map(w => [w, a.signs[0], w]) : a.letters.flatMap(l => a.signs.map(sg => [l, sg, l + '-' + ALE_SIGN[sg]]));
+    if (a.k === 'show') ALE.st.done = 0;
     if (a.k === 'sort') ALE.st.items = shuffle(a.items);
     if (a.k === 'dots') ALE.st.placed = [], ALE.st.miss = 0;
   }
@@ -107,7 +129,7 @@ function shuffleOnce(a) { const k = 'o' + ALE.qi + ALE.steps[ALE.si]; return ALE
 function aleActView() {
   const a = ALE.act, it = aleItem(a.item || a.target) || {};
   if (a.k === 'pick' || a.k === 'teacher') return aleCheckView();
-  if (['memory', 'mark', 'rhythm', 'say', 'sort', 'listen', 'dots'].includes(a.k)) return aleActView2(a);
+  if (['memory', 'mark', 'rhythm', 'say', 'sort', 'listen', 'dots', 'show', 'steam'].includes(a.k)) return aleActView2(a);
   if (a.k === 'trace') return `<div class="ale-c"><svg id="aleTr" class="ale-tr" viewBox="0 0 100 160" aria-label="ردیابی"><path class="bg" d="${it.bg}" fill-rule="evenodd"/><path id="aleG" d="${it.path}" class="${ALE.st.dm ? 'full c' + (ALE.tr % 3) : 'g'}"/>${ALE.st.dm ? it.dots.map((d, i) => `<circle class="dot" data-act="aleDot" cx="${d[0]}" cy="${d[1]}" r="11"/>`).join('') : `<polyline id="aleP" class="p c${ALE.tr % 3}" points=""/>`}</svg><div class="ale-dots2">${[0, 1, 2].map(i => `<i class="${i < ALE.tr ? 'd' : ''}"></i>`).join('')}</div></div>`;
   if (a.k === 'hunt') {
     if (!ALE.st.tiles) { const t = []; for (let i = 0; i < a.n; i++) t.push([a.target, 1]); while (t.length < 12) t.push([pick(a.decoys), 0]); ALE.st.tiles = shuffle(t); }
@@ -115,9 +137,13 @@ function aleActView() {
   }
   if (a.k === 'drag') return `<div class="ale-c"><div class="ale-slot" id="aleSlot"><span class="ale-ch big">${it.ch}</span></div><div class="ale-piece" id="alePiece"><span class="ale-ch big">${it.ch}</span></div></div>`;
   if (a.k === 'gem') {
-    const [s, ay] = a.ayah.split(':').map(Number), ws = words(s, ay);
-    const html = ws.map(w => { const cl = []; for (const c of w) { if (ALE_MK.test(c) && cl.length) cl[cl.length - 1] += c; else cl.push(c); } return `<span class="ale-wd">${cl.map(c => aleNorm(c[0]) === it.ch ? `<b class="gold" data-act="aleSay" data-s="${a.item}">${c}</b>` : c).join('')}</span>`; }).join(' ');
-    return `<div class="ale-c"><p class="muted" style="margin:0">حرف طلایی را پیدا کن ✨</p><div class="ayah ale-ay">${html}</div><button class="ale-go" data-act="aleNext" aria-label="ادامه">▶</button></div>`;
+    const [s, ay] = a.ayah.split(':').map(Number), ws = words(s, ay); let n = 0;
+    const html = ws.map(w => { const cl = []; for (const c of w) { if (ALE_MK.test(c) && cl.length) cl[cl.length - 1] += c; else cl.push(c); }
+      return `<span class="ale-wd">${cl.map(c => { const h = aleHit(c, it), i = n++;
+        if (a.game) return `<b class="gc${ALE.st.gf && ALE.st.gf[i] ? ' gold' : ''}" data-act="aleGem" data-i="${i}" data-h="${h ? 1 : 0}">${c}</b>`;
+        return h ? `<b class="gold" data-act="aleSay" data-s="${a.item}">${c}</b>` : c; }).join('')}</span>`; }).join(' ');
+    if (a.game) { ALE.st.gt = ws.reduce((t, w) => { const cl = []; for (const c of w) { if (ALE_MK.test(c) && cl.length) cl[cl.length - 1] += c; else cl.push(c); } return t + cl.filter(c => aleHit(c, it)).length; }, 0); }
+    return `<div class="ale-c"><button class="ale-spk" data-act="aleSay" data-s="${a.item}" aria-label="بشنو">🔊</button><div class="ayah ale-ay">${html}</div>${a.game ? '' : '<button class="ale-go" data-act="aleNext" aria-label="ادامه">▶</button>'}</div>`;
   }
   return '';
 }
@@ -131,7 +157,8 @@ function aleAfter() {
     if (ph === 'act') return;
   }
   if (ph === 'intro' && ALE.auto) { ALE.auto = ''; setTimeout(() => aleOk() && aleSnd('welcome'), 300); }
-  if (ph === 'act') { const a = ALE.act, st = ALE.st; if (ALE.auto && ['say', 'rhythm', 'mark', 'sort', 'listen', 'dots'].includes(a.k)) { ALE.auto = ''; aleActAuto(a, st); }
+  if (ph === 'act') { const a = ALE.act, st = ALE.st; if (ALE.auto && ['say', 'rhythm', 'mark', 'sort', 'listen', 'dots', 'show'].includes(a.k)) { ALE.auto = ''; aleActAuto(a, st); }
+    if (a.k === 'steam') aleSteam();
     if (a.k === 'trace' && !st.dm) aleTrace(); if (a.k === 'drag') aleDrag(); if (a.k === 'dots') aleDots(); if (a.k === 'hunt' && ALE.auto) { ALE.auto = ''; setTimeout(() => aleOk() && aleSnd(a.target), 250); } }
 }
 function aleTrace() {
@@ -146,7 +173,7 @@ function aleTrace() {
     let near = 1e9; for (const q of pts) { const d = Math.hypot(p.x - q[0], p.y - q[1]); if (d < near) near = d; if (d < 17) q[2] = true; }
     if (near < 24) started = true; else if (started && near > 36) { reset(); return; }
     if (pts.every(q => q[2])) { fin = true; down = false; ALE.tr++; aleChime(784); const my = ALE.tok;
-      setTimeout(() => { if (!aleOk() || ALE.tok !== my) return; if (aleItem(ALE.act.item).dots) { ALE.tr--; ALE.st.dm = 1; ALE.st.dl = aleItem(ALE.act.item).dots.length; draw(); } else if (ALE.tr >= ALE.act.times) aleNext(); else draw(); }, 700); }
+      setTimeout(() => { if (!aleOk() || ALE.tok !== my) return; if ((aleItem(ALE.act.item).dots || []).length) { ALE.tr--; ALE.st.dm = 1; ALE.st.dl = aleItem(ALE.act.item).dots.length; draw(); } else if (ALE.tr >= ALE.act.times) aleNext(); else draw(); }, 700); }
   };
   svg.onpointerup = svg.onpointercancel = () => { if (down && !fin) { down = false; if (!pts.every(q => q[2])) reset(); } };
 }
@@ -199,7 +226,8 @@ function aleActAuto(a, st) {
   const my = ALE.tok;
   if (a.k === 'say') setTimeout(() => aleOk() && aleSnd(a.ids[st.i]), 250);
   if (a.k === 'rhythm') setTimeout(() => aleOk() && aleSnd(a.seq[st.i]), 250);
-  if (a.k === 'mark') { const p = st.pairs[st.i]; setTimeout(() => aleOk() && aleSnd(p[1], p[0] + '-' + ALE_SIGN[p[1]]), 250); }
+  if (a.k === 'mark') { const p = st.pairs[st.i]; setTimeout(() => aleOk() && (a.words || ALE_ITEMS[p[1]].ns ? aleSnd(p[2]) : aleSnd(p[1], p[2])), 250); }
+  if (a.k === 'show') (async () => { const run = st.run = (st.run || 0) + 1; st.done = 0; for (let i = 0; i < a.frames.length; i++) { if (!aleOk() || ALE.tok !== my || st.run !== run) return; st.i = i; draw(); await sleep(250); await aleSnd(a.frames[i]); await sleep(550); } if (!aleOk() || ALE.tok !== my || st.run !== run) return; st.done = 1; draw(); })();
   if (a.k === 'sort') setTimeout(() => aleOk() && aleSnd(st.items[st.i]), 250);
   if (a.k === 'dots') setTimeout(() => aleOk() && aleSnd(a.items[st.i]), 250);
   if (a.k === 'listen') (async () => { const [x, y] = a.pairs[st.i]; await sleep(300); if (!aleOk() || ALE.tok !== my) return; await aleSnd(x); await sleep(300); if (!aleOk() || ALE.tok !== my) return; await aleSnd(y); })();
@@ -209,12 +237,14 @@ const aleBalloons = same => `<span class="ale-bal"><i style="background:${ALE_BA
 function aleActView2(a) {
   const st = ALE.st;
   if (a.k === 'memory') return `<div class="ale-c"><div class="ale-mem">${st.cards.map((c, i) => { const op = st.open.includes(i) || c.ok; return `<button class="ale-mc${c.ok ? ' ok' : ''}" data-act="aleMem" data-i="${i}">${op ? (c.t === 'c' ? aleCard(c.id) : '<span class="ale-ch">🔊</span>') : '<span class="ale-ch">❔</span>'}</button>`; }).join('')}</div></div>`;
-  if (a.k === 'mark') { const [l, sg] = st.pairs[st.i]; return `<div class="ale-c"><button class="ale-spk" data-act="aleSay" data-s="${sg}" aria-label="بشنو">🔊</button><div class="ale-big sm">${st.shown ? aleItem(l + '-' + ALE_SIGN[sg]).ch : aleItem(l).ch}</div><div class="ale-opts">${a.pool.map(p => `<button class="ale-opt" data-act="aleMark" data-v="${p}"><span class="ale-ch">${ALE_ITEMS[p].ch}</span></button>`).join('')}</div></div>`; }
+  if (a.k === 'mark') { const [l, sg, res] = st.pairs[st.i], ps = a.words || ALE_ITEMS[sg].ns ? res : sg; return `<div class="ale-c"><button class="ale-spk" data-act="aleSay" data-s="${ps}" aria-label="بشنو">🔊</button><div class="ale-big sm${a.words ? ' aw' : ''}">${st.shown ? aleItem(res).ch : ALE_WORDS[l] ? (ALE_WORDS[l].bare || ALE_WORDS[l].ch) : aleItem(l).ch}</div><div class="ale-opts">${a.pool.map(p => `<button class="ale-opt" data-act="aleMark" data-v="${p}"><span class="ale-ch fm">${ALE_ITEMS[p].ch}</span></button>`).join('')}</div></div>`; }
   if (a.k === 'rhythm') return `<div class="ale-c"><div class="ale-rh">${a.seq.map((id, i) => `<button class="ale-rc${i === st.i ? ' cur' : i < st.i ? ' dn' : ''}" data-act="aleRh" data-i="${i}">${aleCard(id)}</button>`).join('')}</div><button class="ale-spk" data-act="aleSay" data-s="${a.seq[st.i]}" aria-label="بشنو">🔊</button></div>`;
   if (a.k === 'say') return `<div class="ale-c"><div class="ale-big sm">${aleItem(a.ids[st.i]).ch}</div><div class="row" style="gap:14px;justify-content:center"><button class="ale-spk" data-act="aleSay" data-s="${a.ids[st.i]}" aria-label="بشنو">🔊</button><button class="ale-go" data-act="aleSayOk" aria-label="گفتم">✔</button></div></div>`;
   if (a.k === 'sort') { const id = st.items[st.i]; return `<div class="ale-c"><button class="ale-spk" data-act="aleSay" data-s="${id}" aria-label="بشنو">🔊</button><div class="ale-big sm">${aleItem(id).ch}</div><div class="ale-opts">${a.baskets.map(b => `<button class="ale-opt basket" data-act="aleBasket" data-v="${b.id}"><span class="ale-ch">${b.ic}</span></button>`).join('')}</div></div>`; }
   if (a.k === 'dots') { const id = a.items[st.i], it = aleItem(id), left = it.dots.length - st.placed.length;
     return `<div class="ale-c"><button class="ale-spk" data-act="aleSay" data-s="${id}" aria-label="بشنو">🔊</button><svg id="aleDt" class="ale-tr" viewBox="0 0 100 160"><path class="body" d="${it.body}" fill-rule="evenodd"/>${st.placed.map(d => `<circle class="dot hit" cx="${d[0]}" cy="${d[1]}" r="${it.dots.length > 1 ? 6 : 9}"/>`).join('')}${st.miss >= 2 ? it.dots.filter(d => !st.placed.some(p => p[0] === d[0] && p[1] === d[1])).map(d => `<circle class="hintc" cx="${d[0]}" cy="${d[1]}" r="${it.dots.length > 1 ? 8 : 12}"/>`).join('') : ''}</svg><div class="ale-tray">${Array.from({ length: left }, () => '<span class="ale-dotp"></span>').join('')}</div></div>`; }
+  if (a.k === 'show') return `<div class="ale-c"><div class="ale-big pop${aleItem(a.frames[st.i]).t === 'word' ? ' aw' : ''}">${aleItem(a.frames[st.i]).ch}</div><div class="ale-dots2">${a.frames.map((f, i) => `<i class="${i <= st.i ? 'd' : ''}"></i>`).join('')}</div><div class="row" style="gap:14px;justify-content:center"><button class="ale-spk" data-act="aleReplay" aria-label="دوباره">🔁</button><button class="ale-go" data-act="aleNext" aria-label="ادامه" ${st.done ? '' : 'disabled'}>▶</button></div></div>`;
+  if (a.k === 'steam') return `<div class="ale-c"><div class="ale-steam"><span class="ale-ch big">${aleItem(a.item).ch}</span><canvas id="aleCv" width="260" height="260"></canvas></div><div class="ale-pic">👆</div></div>`;
   if (a.k === 'listen') return `<div class="ale-c"><button class="ale-spk big" data-act="aleReplay" aria-label="دوباره">🔊</button><div class="ale-opts"><button class="ale-opt" data-act="aleSame" data-v="1">${aleBalloons(true)}</button><button class="ale-opt" data-act="aleSame" data-v="0">${aleBalloons(false)}</button></div></div>`;
   return '';
 }
@@ -234,18 +264,25 @@ Object.assign(ALE_ACT, {
     }
   },
   aleMark: el => {
-    const st = ALE.st, [l, sg] = st.pairs[st.i], my = ALE.tok; if (st.shown) return;
-    if (el.dataset.v === sg) { st.shown = 1; aleSnd(l + '-' + ALE_SIGN[sg]); draw(); setTimeout(() => { if (!aleOk() || ALE.tok !== my) return; st.shown = 0; st.i++; if (st.i >= st.pairs.length) aleNext(); else { ALE.auto = 'act'; draw(); } }, 1300); }
+    const st = ALE.st, [l, sg, res] = st.pairs[st.i], my = ALE.tok; if (st.shown) return;
+    if (el.dataset.v === sg) { st.shown = 1; aleSnd(res); draw(); setTimeout(() => { if (!aleOk() || ALE.tok !== my) return; st.shown = 0; st.i++; if (st.i >= st.pairs.length) aleNext(); else { ALE.auto = 'act'; draw(); } }, 1300); }
     else { el.classList.add('no'); aleSnd('again'); setTimeout(() => el.classList.remove('no'), 400); }
   },
   aleRh: el => { const st = ALE.st, a = ALE.act; if (+el.dataset.i !== st.i) { el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 300); return; } st.i++; aleChime(700); if (st.i >= a.seq.length) { const my = ALE.tok; setTimeout(() => aleOk() && ALE.tok === my && aleNext(), 500); return; } ALE.auto = 'act'; draw(); },
   aleSayOk: () => { const st = ALE.st, a = ALE.act; st.i++; aleChime(700); if (st.i >= a.ids.length) { aleNext(); return; } ALE.auto = 'act'; draw(); },
   aleBasket: el => {
-    const st = ALE.st, id = st.items[st.i], it = aleItem(id), want = it.t === 'syl' ? it.v : it.dp, my = ALE.tok;
+    const st = ALE.st, a = ALE.act, id = st.items[st.i], it = aleItem(id), want = a.by ? it[a.by] : it.t === 'syl' ? it.v : it.dp, my = ALE.tok;
     if (el.dataset.v === want) { aleChime(784); el.classList.add('ok'); setTimeout(() => { if (!aleOk() || ALE.tok !== my) return; st.i++; if (st.i >= st.items.length) aleNext(); else { ALE.auto = 'act'; draw(); } }, 600); }
     else { el.classList.add('no'); aleSnd('again'); setTimeout(() => el.classList.remove('no'), 400); }
   },
   aleReplay: () => { aleActAuto(ALE.act, ALE.st); },
+  aleGem: el => {
+    const a = ALE.act, st = ALE.st, my = ALE.tok; if (!st.gf) st.gf = {};
+    if (el.dataset.h === '1') {
+      if (st.gf[el.dataset.i]) return; st.gf[el.dataset.i] = 1; el.classList.add('gold'); aleChime(880); aleSnd(a.item);
+      if (Object.keys(st.gf).length >= st.gt) setTimeout(() => aleOk() && ALE.tok === my && aleNext(), 1300);
+    } else { el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 400); }
+  },
   aleSame: el => {
     const st = ALE.st, a = ALE.act, [x, y] = a.pairs[st.i], my = ALE.tok;
     if ((el.dataset.v === '1') === (x === y)) { aleChime(784); el.classList.add('ok'); setTimeout(() => { if (!aleOk() || ALE.tok !== my) return; st.i++; if (st.i >= a.pairs.length) aleNext(); else { ALE.auto = 'act'; draw(); } }, 700); }
@@ -271,4 +308,18 @@ function aleDots() {
     };
     el.onpointerup = el.onpointercancel = end;
   });
+}
+
+/* شیشهٔ بخار: با انگشت بخار را پاک کن تا حرف پیدا شود */
+function aleSteam() {
+  const cv = $('#aleCv'); if (!cv) return; const ctx = cv.getContext('2d'), a = ALE.act, my = ALE.tok; let down = false, n = 0, fin = false;
+  ctx.fillStyle = 'rgba(176,200,216,.97)'; ctx.fillRect(0, 0, 260, 260);
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * 260 / r.width, (e.clientY - r.top) * 260 / r.height]; };
+  const check = () => {
+    const d = ctx.getImageData(0, 0, 260, 260).data; let c = 0, t = 0; for (let i = 3; i < d.length; i += 4 * 61) { t++; if (d[i] < 40) c++; }
+    if (c / t > .38) { fin = true; ctx.clearRect(0, 0, 260, 260); aleChime(784); aleSnd(a.item + '-a'); setTimeout(() => aleOk() && ALE.tok === my && aleNext(), 1700); }
+  };
+  const wipe = e => { if (!down || fin) return; const [x, y] = pos(e); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(x, y, 26, 0, 7); ctx.fill(); if (++n % 5 === 0) check(); };
+  cv.onpointerdown = e => { down = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { } wipe(e); e.preventDefault(); };
+  cv.onpointermove = wipe; cv.onpointerup = cv.onpointercancel = () => { down = false; };
 }
