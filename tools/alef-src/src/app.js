@@ -281,6 +281,7 @@ function plantEl(s, a, w, pop, compact) {
 
 /* ============ ناوبری و قالب ============ */
 const IC = {
+  alf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3v9"/><path d="M3 14c0 5 18 5 18 0"/><circle cx="12" cy="21.2" r="1" fill="currentColor"/></svg>',
   star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f2b134" d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg>',
   sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="#f7a531"/><g stroke="#f7a531" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></g></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
@@ -306,9 +307,9 @@ function draw() {
     const p = P();
     top.innerHTML = `<button class="who" data-act="go" data-to="who" aria-label="تغییر کودک"><span class="av">${p.av}</span>${esc(p.name)}</button>
       <div class="stats"><span class="pill" title="ستاره‌ها">${IC.star}${fa(p.stars)}</span><span class="pill" title="روزهای پشت‌سرهم">${IC.sun}${fa(streakNow())}</span></div>`;
-    const cur = v === 'home' ? 'home' : (v === 'garden' || v === 's') ? 'garden' : v === 'games' ? 'games' : (v === 'parents' || v === 'downloads') ? 'parents' : v === 'alf' ? 'home' : '';
+    const cur = v === 'home' ? 'home' : (v === 'garden' || v === 's') ? 'garden' : v === 'games' ? 'games' : (v === 'parents' || v === 'downloads') ? 'parents' : v === 'alf' ? 'alf' : '';
     const tab = (id, ic, t) => `<button data-act="go" data-to="${id === 'home' ? '' : id}" ${cur === id ? 'aria-current="page"' : ''}>${IC[ic]}${t}</button>`;
-    nav.innerHTML = `<div class="in">${tab('home', 'home', 'امروز')}${tab('garden', 'garden', 'باغ من')}${tab('games', 'games', 'بازی‌ها')}${tab('parents', 'lock', 'والدین')}</div>`;
+    nav.innerHTML = `<div class="in">${tab('home', 'home', 'امروز')}${tab('garden', 'garden', 'باغ من')}${tab('alf', 'alf', 'الفبا')}${tab('games', 'games', 'بازی‌ها')}${tab('parents', 'lock', 'والدین')}</div>`;
     nav.hidden = false; top.hidden = false;
   } else { top.innerHTML = ''; nav.innerHTML = ''; nav.hidden = true; top.hidden = true; }
   $('#main').innerHTML = (VIEW[v] || VIEW.home)(arg);
@@ -379,12 +380,11 @@ VIEW.home = () => {
       <p class="muted">${pl.nn ? 'اگر دوست داری، می‌توانی یک آیهٔ دیگر هم بکاری.' : 'هر وقت گیاه‌ها تشنه شدند، برگرد و آبشان بده.'}</p></div>
       <div class="stack" style="margin-top:10px">${pl.nn ? '<button class="btn" data-act="start" data-mode="new">یک آیهٔ دیگر بکارم</button>' : ''}<button class="btn ghost" data-act="go" data-to="garden">دیدن باغ</button></div>`;
   }
-  return `<div class="stack"><div><h1>سلام ${esc(p.name)}!</h1></div>
+  return `<div class="stack"><div class="mas-hello">${mascot('mini hello')}<h1>سلام ${esc(p.name)}!</h1></div>
     <section class="scene" aria-label="باغ سورهٔ ${esc(s.fa)}"><i class="sun"></i><i class="cloud"></i><i class="hill"></i>
       <div class="head">سورهٔ ${s.fa}<small>${fa(st.l)} از ${fa(n)} آیه کاشته شده</small></div>
       ${wildGarden(p.cur)}</section>
     <div class="card">${body}</div>
-    <button class="btn ghost" data-act="go" data-to="alf">🔤 یادگیری الفبای قرآن (بدون نیاز به خواندن)</button>
     ${deferredPrompt ? '<button class="btn ghost" data-act="install">نصب برنامه روی دستگاه</button>' : ''}</div>`;
 };
 

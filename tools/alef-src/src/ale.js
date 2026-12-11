@@ -35,8 +35,33 @@ function aleSnd(id, alt) {   // اگر صدای id نبود و alt داشتیم 
   });
 }
 const aleCard = id => { const it = aleItem(id); return `<span class="ale-ch${it.t === 'word' ? ' aw' : it.t === 'form' || it.t === 'sign' ? ' fm' : ''}">${it.ch}</span>`; };
-const aleGuide = (say = '') => `<div class="ale-guide" aria-hidden="true">🐥</div>`;
-const aleBar = () => `<div class="ale-top"><button class="btn ghost small" data-act="aleExit" style="width:auto">✕</button><div class="ale-dots">${aleSteps().map((s, i) => `<i class="${i < ALE.si ? 'd' : i === ALE.si ? 'c' : ''}"></i>`).join('')}</div></div>`;
+/* ----- مسکات: «آقاجون»، پیرمرد ریش‌سفید مهربان و بانمک؛ وقتی صدا پخش شود دهانش با آن می‌جنبد ----- */
+function mascot(cls = '') {
+  const br = (x1, y1, cx, cy, x2, y2) => `<path d="M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}" stroke="#c9d1da" stroke-width="11" stroke-linecap="round" fill="none"/><path d="M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/>`;
+  return `<div class="mas ${cls}" aria-hidden="true"><svg viewBox="0 0 200 232" xmlns="http://www.w3.org/2000/svg">
+  <path d="M26 232C26 180 60 160 100 160s74 20 74 72z" fill="#2f7d5b"/><path d="M70 163l30 30 30-30" fill="none" stroke="#256a4c" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="52" cy="98" r="10" fill="#eab98d"/><circle cx="148" cy="98" r="10" fill="#eab98d"/>
+  <ellipse cx="100" cy="92" rx="47" ry="50" fill="#f6cfa6"/>
+  <path d="M52 70C52 24 148 24 148 70 128 60 72 60 52 70z" fill="#f4ecd6"/><path d="M54 68C80 59 120 59 146 68" fill="none" stroke="#c4572f" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="28" r="6" fill="#c4572f"/>
+  <circle cx="66" cy="108" r="9" fill="#ef9a8c" opacity=".5"/><circle cx="134" cy="108" r="9" fill="#ef9a8c" opacity=".5"/>
+  <g class="brow-l">${br(63, 80, 76, 66, 94, 77)}</g><g class="brow-r">${br(106, 77, 124, 66, 137, 80)}</g>
+  <g class="eye eye-l"><ellipse cx="80" cy="92" rx="5.5" ry="7" fill="#3b2a20"/><circle cx="82" cy="89" r="2" fill="#fff"/></g>
+  <g class="eye eye-r"><ellipse cx="120" cy="92" rx="5.5" ry="7" fill="#3b2a20"/><circle cx="122" cy="89" r="2" fill="#fff"/></g>
+  <g fill="none" stroke="#8a6a46" stroke-width="2.6"><circle cx="80" cy="92" r="13"/><circle cx="120" cy="92" r="13"/><path d="M93 90q7-5 14 0"/></g>
+  <ellipse cx="100" cy="108" rx="10" ry="8" fill="#e59c7a"/>
+  <path d="M51 100C44 152 68 204 100 218c32-14 56-66 49-118-8 18-24 24-49 24S59 118 51 100z" fill="#fff" stroke="#cdd4dd" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M74 150q8 14 22 10M126 150q-8 14-22 10M86 178q14 10 28 0" fill="none" stroke="#dfe4ea" stroke-width="3" stroke-linecap="round"/>
+  <ellipse class="mouth" cx="100" cy="133" rx="11" ry="3.6" fill="#9c3d36"/>
+  <path d="M100 118C92 108 70 110 62 124c14-4 26 0 38-4zM100 118c8-10 30-8 38 6-14-4-26 0-38-4z" fill="#fff" stroke="#cdd4dd" stroke-width="2.5" stroke-linejoin="round"/>
+  </svg></div>`;
+}
+(function () {   // دهان مسکات با هر صدایی که پخش شود هماهنگ می‌شود
+  const sync = () => document.body.classList.toggle('speaking', [AU, AW, ALE_AU].some(a => a && a.src && !a.paused && !a.ended));
+  [AU, AW, ALE_AU].forEach(a => ['play', 'playing', 'pause', 'ended', 'error', 'emptied', 'abort'].forEach(e => a.addEventListener(e, sync)));
+})();
+const MAS_SAY = ['سلام نازنین! امروز کدوم حرف رو شکار کنیم؟', 'ریشم سفید شده، ولی حرف‌ها رو خوب یادمه. بیا امتحان کن!', 'آقاجون فدات بشه، یه درس دیگه بریم؟', 'هر حرفی که یاد بگیری، یه گل تو باغچه‌ات می‌کارم.'];
+const aleGuide = () => mascot('big');
+const aleBar = () => `<div class="ale-top"><button class="btn ghost small" data-act="aleExit" style="width:auto">✕</button><div class="ale-dots">${aleSteps().map((s, i) => `<i class="${i < ALE.si ? 'd' : i === ALE.si ? 'c' : ''}"></i>`).join('')}</div>${mascot('mini')}</div>`;
 const aleSteps = () => ALE.steps;
 
 /* ----- مسیر (نقشهٔ ۴۰ درس) ----- */
@@ -48,7 +73,8 @@ VIEW.alf = arg => {
   const d = aleD(), tiers = [1, 2, 3, 4];
   const open = (i) => { const id = ALE_PLAN[i][0]; if (!ALE_LESSONS[id]) return false; return i === 0 || d.done[ALE_PLAN[i - 1][0]] || d.done[id]; };
   const planted = Object.keys(d.items).map(id => `<span class="ale-pl">${ALE_ITEMS[id].ch}</span>`).join('');
-  return `<div class="stack"><h1>الفبای قرآن 🔤</h1>
+  const nd = Object.keys(d.done).length, say = MAS_SAY[(nd + new Date().getDate()) % MAS_SAY.length];
+  return `<div class="stack"><div class="mas-hero"><button class="mas-tap" data-act="aleHello" aria-label="آقاجون">${mascot('big')}</button><div class="mas-bubble"><b>الفبای قرآن</b><span>${say}</span><small>${fa(nd)} از ${fa(Object.keys(ALE_LESSONS).length)} درس</small><i class="mas-bar"><u style="width:${Math.round(100 * nd / Object.keys(ALE_LESSONS).length)}%"></u></i></div></div>
     <div class="card ale-garden"><b>🌷 باغچهٔ من</b><div class="ale-pls">${planted || '<span class="muted">هنوز چیزی نکاشته‌ای</span>'}</div></div>
     ${tiers.map(t => `<div><p class="ale-tier">دستهٔ ${fa(t)}</p><div class="ale-path">${ALE_PLAN.map((p, i) => ({ p, i })).filter(o => o.p[0][0] == t).map(({ p, i }) => {
       const id = p[0], ok = open(i), dn = d.done[id];
@@ -113,7 +139,7 @@ function aleLessonView(id) {
   else if (ph === 'rev' || ph === 'chk' || ph === 'asm') body = aleCheckView();
   else if (ph === 'new') body = `<div class="ale-c"><div class="ale-big pop">${it.ch}</div><div class="ale-pic">${it.pic}</div><div class="row" style="gap:14px;justify-content:center"><button class="ale-spk" data-act="aleSay" data-s="${L.new}" aria-label="بشنو">🔊</button><button class="ale-go" data-act="aleNext" aria-label="ادامه">▶</button></div></div>`;
   else if (ph === 'act') body = aleActView();
-  else if (ph === 'end') body = `<div class="ale-c"><div class="ale-big pop">${it.ch}</div><div class="ale-plant">🌷</div><p class="muted">در باغچه‌ات کاشته شد!</p><button class="ale-go" data-act="aleDone" aria-label="تمام">✔</button></div>`;
+  else if (ph === 'end') body = `<div class="ale-c">${mascot('cheer')}<div class="ale-big pop">${it.ch}</div><div class="ale-plant">🌷</div><p class="muted">در باغچه‌ات کاشته شد!</p><button class="ale-go" data-act="aleDone" aria-label="تمام">✔</button></div>`;
   return `<div class="ale">${aleBar()}${body}</div>`;
 }
 function aleOptHtml(id, extra = '') { return `<button class="ale-opt${ALE.bad.includes(id) ? ' gone' : ''}" data-act="aleAns" data-v="${id}" ${ALE.bad.includes(id) ? 'disabled' : ''}>${extra || aleCard(id)}</button>`; }
@@ -193,6 +219,7 @@ function aleDrag() {
 /* ----- اقدام‌ها ----- */
 const ALE_ACT = {
   aleStart: el => aleBegin(el.dataset.id),
+  aleHello: () => { const m = $('.mas-hero .mas'); if (m) { m.classList.remove('hi'); void m.offsetWidth; m.classList.add('hi'); } aleSnd('welcome'); },
   aleExit: () => { ALE = null; stopAudio(); go('alf'); },
   aleNext: () => aleNext(),
   aleSay: el => { aleSnd(el.dataset.s); },

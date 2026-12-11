@@ -39,3 +39,29 @@
 .ale-steam canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:28px;touch-action:none}
 .ale-ay .gc{font-weight:400;cursor:pointer;border-radius:8px;padding:0 1px}.ale-ay .gc.gold{color:#d49a00;background:#fff3c4}.ale-ay .gc.no{animation:shake .35s}
 .ale-ch.fm{font-size:4.8rem}
+
+/* ===== مسکات «آقاجون» ===== */
+.mas{display:inline-block;width:150px;line-height:0}.mas svg{width:100%;height:auto;overflow:visible;animation:masBob 3.2s ease-in-out infinite}
+.mas.mini{width:44px}.mas.mini svg{animation:none}.mas.big{width:min(46vw,180px)}.mas.cheer{width:150px}
+@keyframes masBob{50%{transform:translateY(-4px) rotate(-1deg)}}
+.mas .eye{transform-box:fill-box;transform-origin:center;animation:masBlink 4.6s infinite}
+.mas .eye-r{animation:masBlink 4.6s infinite,masWink 7s infinite}
+@keyframes masBlink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes masWink{0%,86%,96%,100%{transform:scaleY(1)}90%,93%{transform:scaleY(.08)}}
+.mas .brow-l,.mas .brow-r{transform-box:fill-box;transform-origin:center}
+.mas .brow-l{animation:masBrow 7s infinite}
+@keyframes masBrow{0%,60%,100%{transform:translateY(0)}66%,76%{transform:translateY(-7px) rotate(-6deg)}}
+.mas .mouth{transform-box:fill-box;transform-origin:center}
+body.speaking .mas .mouth{animation:masTalk .26s ease-in-out infinite alternate}
+@keyframes masTalk{from{transform:scaleY(.6) scaleX(.8)}to{transform:scaleY(2.6) scaleX(1.05)}}
+body.speaking .mas svg{animation:masNod .5s ease-in-out infinite alternate}
+@keyframes masNod{to{transform:translateY(-3px) rotate(1.2deg)}}
+.mas.cheer svg{animation:masJump .7s ease-in-out infinite alternate}.mas.cheer .mouth{transform:scaleY(2.4)}
+@keyframes masJump{to{transform:translateY(-12px)}}
+.mas.hi svg{animation:masHi .8s ease-in-out 1}@keyframes masHi{30%{transform:scale(1.08) rotate(-4deg)}60%{transform:scale(1.08) rotate(4deg)}}
+.mas-hero{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#fff8e1,#eaf6ef);border-radius:24px;padding:12px 14px;box-shadow:0 2px 0 #e7dcc0}
+.mas-tap{background:none;border:0;padding:0;cursor:pointer}.mas-hero .mas.big{width:min(34vw,128px)}
+.mas-bubble{flex:1;display:flex;flex-direction:column;gap:6px;text-align:start}.mas-bubble b{font-size:1.2rem}.mas-bubble span{font-size:.95rem;line-height:1.6}.mas-bubble small{color:var(--muted);font-weight:700}
+.mas-bar{display:block;height:9px;border-radius:9px;background:#e4ecdf;overflow:hidden}.mas-bar u{display:block;height:100%;background:var(--leaf,#2f9e6a);border-radius:9px}
+.mas-hello{display:flex;align-items:center;gap:10px}.mas-hello h1{margin:0}.mas.hello{width:62px}
+.ale-top .mas.mini{margin-inline-start:auto}
