@@ -290,11 +290,42 @@ const IC = {
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'
 };
 const R = () => { const h = location.hash.replace(/^#\/?/, ''); const [name, ...arg] = h.split('/'); return { name: name || 'home', arg }; };
-const go = p => { if (location.hash === '#/' + p) draw(); else location.hash = '#/' + p; };
+/* ---- ناوبری سلسله‌مراتبی: خانه(۰) › زبانه‌ها(۱) › صفحه‌های داخلی(۲+) ---- */
+const TABS = ['garden', 'alf', 'games', 'parents'];
+const NAVD = () => (history.state && typeof history.state.d === 'number') ? history.state.d : 0;
+let navPend = null, navPrev = 'home';
+const lvlOf = p => { const n = (p || '').split('/')[0]; return !n ? 0 : (TABS.includes(n) && p === n) ? 1 : 2; };
+const goSet = (p, mode) => { const d = lvlOf(p) === 2 ? Math.max(2, NAVD() + (mode === 'push' ? 1 : 0)) : lvlOf(p); history[mode + 'State']({ d }, '', '#/' + p); };
+const go = p => {
+  if (location.hash.replace(/^#\/?/, '') === p && !navPend) { draw(); return; }
+  const L = lvlOf(p), d = NAVD();
+  if (L === 0) { if (d > 0) { navPend = { p: '', mode: 'replace' }; history.go(-d); } else draw(); return; }
+  if (L === 1) {
+    if (d === 0) { goSet(p, 'push'); route(); }
+    else if (d === 1) { goSet(p, 'replace'); route(); }
+    else { navPend = { p, mode: 'replace' }; history.go(-(d - 1)); }
+    return;
+  }
+  goSet(p, 'push'); route();
+};
+window.addEventListener('popstate', () => {
+  if (navPend) { const q = navPend; navPend = null; if (q.p === '') history.replaceState({ d: 0 }, '', '#/'); else history.replaceState({ d: lvlOf(q.p) }, '', '#/' + q.p); }
+  if (/^(lesson|run|world)$/.test(navPrev) && sess && !/^(lesson|run|world)$/.test(R().name)) { sess = null; }
+  route();
+});
+(function () {                                                      // شروع سرد: پشتهٔ طبیعی بساز تا «بک» به صفحهٔ بالاتر برود
+  const n = R().name, arg = R().arg;
+  if (history.state && typeof history.state.d === 'number') return;
+  if (n === 'home' || n === 'who') { history.replaceState({ d: 0 }, ''); return; }
+  const cur = location.hash; history.replaceState({ d: 0 }, '', location.pathname + location.search);
+  const par = n === 's' ? 'garden' : n === 'alf' && arg.length ? 'alf' : n === 'downloads' ? 'parents' : null;
+  let d = 0; if (par) { history.pushState({ d: 1 }, '', '#/' + par); d = 1; }
+  history.pushState({ d: d + 1 }, '', cur);
+})();
 const VIEW = {};
 let sess = null, unlockUntil = 0, gateQ = null, tmpAv = AVATARS[0], deferredPrompt = null, audioReport = null;
 
-function route() { stopAudio(); draw(); window.scrollTo(0, 0); }
+function route() { stopAudio(); draw(); window.scrollTo(0, 0); navPrev = R().name; }
 function draw() {
   const { name, arg } = R();
   let v = name;
@@ -314,6 +345,7 @@ function draw() {
   } else { top.innerHTML = ''; nav.innerHTML = ''; nav.hidden = true; top.hidden = true; }
   $('#main').innerHTML = (VIEW[v] || VIEW.home)(arg);
   if (VIEW[v + '_after']) VIEW[v + '_after'](arg);
+  if (document.getElementById('b3c')) bubStart();
   hydrateAyImgs($('#main'));
   drawDemoBar();
 }
@@ -464,7 +496,7 @@ function orderedUnlearned(from) {
 }
 function startSession(queue) {
   if (!queue.length) { toast('فعلاً چیزی برای تمرین نیست'); return; }
-  sess = { q: queue, i: 0, stars: 0, newN: [], rev: 0, good: 0, surahDone: null };
+  sess = { q: queue, i: 0, stars: 0, newN: [], rev: 0, good: 0, surahDone: null, gs: 0, bs: 0, gstar: 0, newRec: false };
   beginItem(); go('lesson');
 }
 function startMode(mode) {
@@ -550,7 +582,7 @@ function blankOpts(st, w, it) { const i = st.hidden[st.k], t = w[i]; return shuf
 const wordSpans = (w, hideSet, hl) => w.map((x, i) => `<span class="w${hideSet.has(i) ? ' hide' : ''}${hl === i ? ' hl' : ''}" data-i="${i}">${esc(x)}</span>`).join(' ');
 function lessonHead() {
   const c = sess.cur, n = sess.q.length;
-  const bars = sess.q.map((_, i) => `<i class="${i < sess.i ? 'done' : i === sess.i ? 'on' : ''}"></i>`).join('');
+  const bars = n > 24 ? `<i class="long" style="flex:none;width:${Math.round(100 * sess.i / n)}%;max-width:100%"></i>` : sess.q.map((_, i) => `<i class="${i < sess.i ? 'done' : i === sess.i ? 'on' : ''}"></i>`).join('');
   const g = n && sess.q[0].game, lab = g ? `${GAMES[g].emoji} ${GAMES[g].name}` : c && c.it.t === 'new' ? '🌱 آیهٔ جدید' : '💧 مرور';
   return `<div class="qhead"><span>${lab} · ${fa(Math.min(sess.i + 1, n))} از ${fa(n)}</span><button class="x" data-act="quit" aria-label="خروج">✕</button></div><div class="steps" aria-hidden="true">${bars}</div>`;
 }
@@ -609,7 +641,7 @@ function feedback() {
   const isNew = it.t === 'new', g = it.game;
   if (g) {
     const good = r === 'good';
-    return `<div class="card empty" style="margin-top:14px"><div class="big-emoji">${good ? '🎉' : '👏'}</div><h1 style="font-size:1.3rem">${good ? 'عالی بود! بدون اشتباه' : 'آفرین! تمامش کردی'}</h1>${good ? '<p class="muted">+۱ ستاره ⭐</p>' : '<p class="muted">دفعهٔ بعد بدون اشتباه هم می‌شود</p>'}
+    return `<div class="card empty" style="margin-top:14px"><div class="big-emoji">${good ? '🎉' : '👏'}</div><h1 style="font-size:1.3rem">${good ? 'عالی بود! بدون اشتباه' : 'آفرین! تمامش کردی'}</h1>${good && sess.gs > 1 ? `<p><b>🔥 ${fa(sess.gs)} بار پشت‌سرهم بدون اشتباه</b></p>` : ''}${good ? '<p class="muted">+۱ ستاره ⭐</p>' : '<p class="muted">دفعهٔ بعد بدون اشتباه هم می‌شود</p>'}
       <div style="margin-top:12px"><button class="btn" data-act="nextItem">${sess.i + 1 >= sess.q.length ? 'تمام' : 'دور بعد'}</button></div></div>`;
   }
   const emoji = isNew ? '🌱' : r === 'good' ? '🌸' : r === 'ok' ? '🌿' : '💧';
@@ -621,6 +653,14 @@ function feedback() {
 }
 function lessonEnd() {
   const p = P(), rec = p.days[today()] || {}, g = sess.q[0] && sess.q[0].game;
+  if (g && sess.q[0].full) {
+    const n = sess.q.length, best = recOf(g);
+    return `<div class="card empty" style="margin-top:24px"><div class="big-emoji">${GAMES[g].emoji}</div><h1>آفرین ${esc(p.name)}!</h1>
+    ${sess.newRec ? `<div class="card" style="background:#fff3c4;margin:10px 0"><b>🏆 رکورد تازه! ${fa(sess.bs)} آیهٔ پشت‌سرهم بدون اشتباه</b></div>` : ''}
+    <div class="stat-grid" style="margin:14px 0"><div><b>${fa(sess.good)} از ${fa(n)}</b><span>بدون اشتباه</span></div><div><b>${fa(sess.bs)}</b><span>بهترین پشت‌سرهم این دور</span></div><div><b>${fa(best)}</b><span>🏆 رکورد تو</span></div></div>
+    <div class="card" style="background:#eaf6ef;margin:10px 0;text-align:start"><b>🌱 همهٔ آیه‌هایی که تا حالا حفظ کرده‌ای را بازی کردی!</b><p class="muted" style="margin:6px 0 10px">هر آیهٔ تازه‌ای که بکاری، بازی‌ها بزرگ‌تر می‌شوند و می‌توانی رکوردت را بالاتر ببری.</p><button class="btn" data-act="gameLearn">آیهٔ تازه بکارم</button></div>
+    <div class="stack" style="margin-top:12px"><button class="btn gold" data-act="gameAgain">یک بار دیگر 🔁</button><button class="btn ghost" data-act="endSess" data-to="games">بازی‌های دیگر</button><button class="btn ghost" data-act="endSess" data-to="">صفحهٔ اصلی</button></div></div>`;
+  }
   if (g) return `<div class="card empty" style="margin-top:24px"><div class="big-emoji">${GAMES[g].emoji}</div><h1>آفرین ${esc(p.name)}!</h1>
     <div class="stat-grid" style="margin:14px 0"><div><b>${fa(sess.stars)}</b><span>ستارهٔ بازی</span></div><div><b>${fa(sess.q.length)}</b><span>دور بازی</span></div></div>
     <div class="stack" style="margin-top:12px"><button class="btn gold" data-act="gameAgain">یک بار دیگر 🔁</button><button class="btn" data-act="endSess" data-to="games">بازی‌های دیگر</button><button class="btn ghost" data-act="endSess" data-to="">صفحهٔ اصلی</button></div></div>`;
@@ -636,7 +676,13 @@ function completeItem(res) {
     plantNew(it.s, it.a); addStars(3); sess.stars += 3; sess.newN.push(it); dayRec().nw++;
     if (surahStats(it.s).done) { sess.surahDone = it.s; celebrate(70); chime('big'); } else { celebrate(14); chime(); }
   } else if (it.game) {
-    if (res === 'good') { addStars(1); sess.stars++; sess.good++; chime('big'); } else chime();
+    const rc = (P().rec = P().rec || {}), e = rc[it.game] = rc[it.game] || { b: 0 };
+    if (res === 'good') {
+      sess.good++; sess.gs = (sess.gs || 0) + 1; sess.bs = Math.max(sess.bs || 0, sess.gs);
+      if (sess.gs > e.b) { if (e.b > 0) sess.newRec = true; e.b = sess.gs; }
+      if (++sess.gstar <= 10) { addStars(1); sess.stars++; }   // سقف ستارهٔ هر دور بازی: ۱۰
+      chime('big');
+    } else { sess.gs = 0; chime(); }
     touchDay();
   } else if (!it.pr && !it.retry) {
     grade(it.s, it.a, res); touchDay(); dayRec().rv++; sess.rev++;
@@ -797,7 +843,9 @@ WG.bubbles = {
     const solved = st.next >= st.u.length;
     return `<p class="prompt">${solved ? 'آفرین! همهٔ حباب‌ها ترکید. آیه را بلند بخوان' : 'حباب‌ها را به ترتیب آیه بترکان'}</p>
       <div class="built ayah" aria-live="polite">${st.got.length ? st.got.map(i => esc(st.u[i])).join(' ') : '<span class="muted" style="font-size:1rem;font-family:var(--ui)">کلمهٔ اول را پیدا کن</span>'}</div>
-      ${solved ? contBtn : `<div class="bubbles">${st.u.map((t, i) => st.got.includes(i) ? '' : `<button class="bubble" style="left:${st.pos[i].x}%;top:${st.pos[i].y}%;--h:${st.pos[i].h};--dur:${st.pos[i].d}s" data-act="bubTap" data-i="${i}">${esc(t)}</button>`).join('')}</div>`}`;
+      ${solved ? contBtn : bubSupported()
+        ? `<div class="bub3d"><canvas id="b3c" aria-hidden="true"></canvas>${st.u.map((t, i) => st.got.includes(i) ? '' : `<button class="b3w" data-act="bubTap" data-i="${i}">${esc(t)}</button>`).join('')}</div>`
+        : `<div class="bubbles">${st.u.map((t, i) => st.got.includes(i) ? '' : `<button class="bubble" style="left:${st.pos[i].x}%;top:${st.pos[i].y}%;--h:${st.pos[i].h};--dur:${st.pos[i].d}s" data-act="bubTap" data-i="${i}">${esc(t)}</button>`).join('')}</div>`}`;
   }
 };
 
@@ -849,19 +897,6 @@ WG.fade = {
   }
 };
 
-/* ---- حافظهٔ دو نیمه (چند آیه) ---- */
-WG.memory = {
-  init: it => {
-    const cards = []; it.set.forEach((x, i) => { const w = words(x.s, x.a), k = Math.min(3, Math.floor(w.length / 2)); cards.push({ pair: i, t: w.slice(0, k).join(' ') + ' …' }, { pair: i, t: '… ' + w.slice(-k).join(' ') }); });
-    return { cards: shuffle(cards), open: [], matched: new Set(), busy: false };
-  },
-  html: (it, st) => {
-    const solved = st.matched.size === st.cards.length;
-    return `<p class="prompt">${solved ? 'آفرین! همهٔ جفت‌ها پیدا شد' : 'ابتدا و انتهای هر آیه را جفت کن'}</p>
-      <div class="mem">${st.cards.map((c, i) => { const up = st.open.includes(i) || st.matched.has(i); return `<button class="mc${up ? ' up' : ''}${st.matched.has(i) ? ' match' : ''}" data-act="memTap" data-i="${i}" ${up ? 'aria-label="باز"' : 'aria-label="بسته"'}>${up ? esc(c.t) : '🌿'}</button>`; }).join('')}</div>${solved ? contBtn : ''}`;
-  }
-};
-
 /* ---- ردیف آیه‌ها (چند آیهٔ پشت‌سرهم) ---- */
 const ayText = x => byId[x.s].v[x.a - 1][0];
 WG.seq = {
@@ -894,33 +929,30 @@ const GAMES = {
   bubbles: { emoji: '🫧', name: 'حباب‌های کلمه', desc: 'حباب‌ها را به ترتیب آیه بترکان', hue: 185, kind: 'bubbles', need: w => w.length >= 2 },
   spot: { emoji: '🔍', name: 'اشتباه‌یاب', desc: 'جای اشتباه آیه را پیدا کن', hue: 18, kind: 'spot', need: w => w.length >= 2 },
   blank: { emoji: '✏️', name: 'جای خالی', desc: 'کلمهٔ جاافتاده را پیدا کن', hue: 150, kind: 'blank', need: w => w.length >= 2 },
-  memory: { emoji: '🃏', name: 'حافظهٔ دو نیمه', desc: 'ابتدا و انتهای هر آیه را جفت کن', hue: 285, kind: 'memory', multi: true },
   seq: { emoji: '🪜', name: 'ردیف آیه‌ها', desc: 'آیه‌های پشت‌سرهم را مرتب کن', hue: 335, kind: 'seq', multi: true },
   listen: { emoji: '🎧', name: 'گوش‌تیز', desc: 'آیه را بشنو و پیدایش کن', hue: 45, kind: 'lp', need: () => true }
 };
+const recOf = id => ((P().rec || {})[id] || {}).b || 0;
 const learnedList = () => Object.keys(P().ay).map(k => { const [s, a] = k.split(':').map(Number), x = P().ay[k]; return { s, a, b: x.b, d: x.d }; });
 const weakFirst = l => l.map(x => ({ x, r: x.b + Math.random() * 2.5 - (x.d <= today() ? 1 : 0) })).sort((p, q) => p.r - q.r).map(o => o.x);
-function buildGame(id) {
+function buildGame(id) {              // به اندازهٔ همهٔ آیه‌های حفظ‌شده سؤال دارد (هر آیه یک بار، به ترتیب تصادفی)
   const g = GAMES[id], L = learnedList(), q = [];
   if (!g.multi) {
-    const pool = weakFirst(L.filter(x => g.need(words(x.s, x.a))));
-    for (let i = 0; i < 5 && pool.length; i++) { const x = pool[i % pool.length]; q.push({ t: 'rev', s: x.s, a: x.a, kind: g.kind, pr: true, game: id }); }
-    return q;
-  }
-  if (id === 'memory') {
-    const pool = L.filter(x => words(x.s, x.a).length >= 4); if (pool.length < 3) return q;
-    for (let r = 0; r < (pool.length >= 8 ? 2 : 1); r++) { const set = shuffle(pool).slice(0, Math.min(5, pool.length)).map(x => ({ s: x.s, a: x.a })); q.push({ t: 'rev', s: set[0].s, a: set[0].a, kind: 'memory', set, multi: true, pr: true, game: id }); }
+    shuffle(L.filter(x => g.need(words(x.s, x.a)))).forEach(x => q.push({ t: 'rev', s: x.s, a: x.a, kind: g.kind, pr: true, game: id, full: 1 }));
     return q;
   }
   const bySurah = {}; L.forEach(x => (bySurah[x.s] = bySurah[x.s] || []).push(x.a));
-  const runs = []; Object.entries(bySurah).forEach(([s, l]) => { l.sort((p, q2) => p - q2); let cur = [l[0]]; for (let i = 1; i <= l.length; i++) { if (l[i] === cur[cur.length - 1] + 1) cur.push(l[i]); else { if (cur.length >= 3) runs.push({ s: +s, a: cur }); cur = [l[i]]; } } });
-  for (let r = 0; r < 3 && runs.length; r++) {
-    const run = pick(runs), len = Math.min(run.a.length, Math.random() < .5 ? 3 : 4), st = Math.random() * (run.a.length - len + 1) | 0;
-    const set = run.a.slice(st, st + len).map(a => ({ s: run.s, a })); q.push({ t: 'rev', s: set[0].s, a: set[0].a, kind: 'seq', set, multi: true, pr: true, game: id });
-  }
-  return q;
+  Object.entries(bySurah).forEach(([s, l]) => {
+    l.sort((p, q2) => p - q2); const runs = []; let cur = [l[0]];
+    for (let i = 1; i <= l.length; i++) { if (l[i] === cur[cur.length - 1] + 1) cur.push(l[i]); else { if (cur.length >= 3) runs.push(cur); cur = [l[i]]; } }
+    runs.forEach(run => {                                   // هر دنبالهٔ پشت‌سرهم به تکه‌های ۳ تا ۵ آیه‌ای بریده می‌شود
+      let i = 0; while (i < run.length) { const rem = run.length - i, len = rem <= 5 ? rem : 3, set = run.slice(i, i + len).map(a => ({ s: +s, a })); i += len;
+        q.push({ t: 'rev', s: set[0].s, a: set[0].a, kind: 'seq', set, multi: true, pr: true, game: id, full: 1 }); }
+    });
+  });
+  return shuffle(q);
 }
-const gameReason = id => id === 'memory' ? 'سه آیهٔ حفظ‌شده (چهار کلمه یا بیشتر) لازم است' : id === 'seq' ? 'سه آیهٔ پشت‌سرهم حفظ‌شده لازم است' : 'هنوز آیهٔ مناسبی نکاشته‌ای';
+const gameReason = id => id === 'seq' ? 'سه آیهٔ پشت‌سرهم حفظ‌شده لازم است' : 'هنوز آیهٔ مناسبی نکاشته‌ای';
 function startGame(id) {
   const q = buildGame(id); if (!q.length) { toast(gameReason(id)); return; }
   sess = null; startSession(q);
@@ -929,7 +961,7 @@ VIEW.games = () => {
   const nL = learnedList().length;
   const cards = Object.entries(GAMES).map(([id, g]) => {
     const ok = nL && buildGame(id).length > 0;
-    return `<button class="gcard" style="--gh:${g.hue}" data-act="gameStart" data-g="${id}" ${ok ? '' : 'disabled'}><span class="gem" aria-hidden="true">${g.emoji}</span><span class="gtx"><b>${g.name}</b><small>${ok ? g.desc : gameReason(id)}</small></span><span class="go" aria-hidden="true">‹</span></button>`;
+    return `<button class="gcard" style="--gh:${g.hue}" data-act="gameStart" data-g="${id}" ${ok ? '' : 'disabled'}><span class="gem" aria-hidden="true">${g.emoji}</span><span class="gtx"><b>${g.name}</b><small>${ok ? g.desc + (recOf(id) ? ' · 🏆 رکورد: ' + fa(recOf(id)) : '') : gameReason(id)}</small></span><span class="go" aria-hidden="true">‹</span></button>`;
   }).join('');
   return `<div class="stack"><h1>بازی‌ها</h1>
     <p class="muted" style="margin:0">با آیه‌هایی که کاشته‌ای بازی کن تا محکم‌تر شوند. هر دورِ بی‌اشتباه یک ستاره دارد ⭐</p>
@@ -2420,7 +2452,7 @@ VIEW.g3_after = ([id]) => {
     const q = G3.ptr.get(e.pointerId); if (!q) return;
     if (G3.ptr.size === 2) {
       const o = [...G3.ptr.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(q.x - o.x, q.y - o.y), a0 = Math.atan2(q.y - o.y, q.x - o.x); q.x = e.clientX; q.y = e.clientY;
-      const d1 = Math.hypot(q.x - o.x, q.y - o.y), a1 = Math.atan2(q.y - o.y, q.x - o.x); G3.D *= d0 / Math.max(10, d1); G3.yaw -= (a1 - a0); q.mv = 99; return;
+      const d1 = Math.hypot(q.x - o.x, q.y - o.y), a1 = Math.atan2(q.y - o.y, q.x - o.x); G3.D *= d0 / Math.max(10, d1); G3.yaw += (a1 - a0); q.mv = 99; return;
     }
     const dx = e.clientX - q.x, dy = e.clientY - q.y, s = sc(), cy = Math.cos(G3.yaw), sy = Math.sin(G3.yaw); q.mv += Math.abs(dx) + Math.abs(dy);
     G3.tx += -(cy * dx) * s + (-sy) * dy * s; G3.tz += (sy * dx) * s + (-cy) * dy * s; q.x = e.clientX; q.y = e.clientY;
@@ -2740,12 +2772,13 @@ function cleanWd(w) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 90 || Math.abs(y) > 90) continue; out.b.push({ s, x, y, n: Math.max(0, Math.min(byId[s].v.length, Math.round(+b.n) || 0)) }); }
   return out;
 }
+const cleanRec = r => { const o = {}; for (const k in (r || {})) if (GAMES[k]) o[k] = { b: Math.max(0, Math.min(99999, Math.floor(+(r[k] || {}).b || 0))) }; return o; };
 function cleanProfile(p) {
   const n = x => Number.isFinite(+x) ? +x : 0;
   const q = { id: String(p.id || uid()).replace(/[^\w-]/g, ''), name: String(p.name || 'کودک').slice(0, 20), av: AVATARS.includes(p.av) ? p.av : AVATARS[0],
     ay: {}, days: {}, stars: n(p.stars), streak: { cur: n(p.streak && p.streak.cur), best: n(p.streak && p.streak.best), last: /^\d{4}-\d\d-\d\d$/.test(p.streak && p.streak.last) ? p.streak.last : '' },
     goal: { newPerDay: Math.min(5, Math.max(1, n(p.goal && p.goal.newPerDay) || 2)), revMax: Math.min(20, Math.max(5, n(p.goal && p.goal.revMax) || 10)) },
-    rb: Math.max(0, n(p.rb)), wd: cleanWd(p.wd), al: cleanAl(p.al), ale: cleanAle(p.ale), cur: byId[p.cur] ? +p.cur : PATH[0], created: /^\d{4}-\d\d-\d\d$/.test(p.created) ? p.created : today() };
+    rb: Math.max(0, n(p.rb)), wd: cleanWd(p.wd), al: cleanAl(p.al), ale: cleanAle(p.ale), rec: cleanRec(p.rec), cur: byId[p.cur] ? +p.cur : PATH[0], created: /^\d{4}-\d\d-\d\d$/.test(p.created) ? p.created : today() };
   for (const k in (p.ay || {})) {
     const [s, a] = k.split(':').map(Number), x = p.ay[k];
     if (byId[s] && a >= 1 && a <= byId[s].v.length && x && /^\d{4}-\d\d-\d\d$/.test(x.d)) q.ay[k] = { b: Math.min(5, Math.max(1, n(x.b) || 1)), d: x.d, n: n(x.n), l: n(x.l), t: /^\d{4}-\d\d-\d\d$/.test(x.t) ? x.t : x.d };
@@ -2823,22 +2856,19 @@ const A = {
   pzSlot: el => { const st = sess.cur.st; if (st.sel != null) pzPlace(st.sel, +el.dataset.slot); },
   bubTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.u[i]);
-    if (i === st.next) { st.got.push(i); st.next++; chime(); el.classList.add('pop'); setTimeout(() => same(c) && draw(), 180); }
-    else { c.mist++; chime('bad'); el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); }
+    const g3 = !!document.getElementById('b3c');
+    if (i === st.next) {
+      st.got.push(i); st.next++;
+      if (g3 && st.next < st.u.length) {                            // بدون بازکشیدن صفحه: حباب جلوی چشم می‌ترکد
+        bubPop(i); chime(); el.style.pointerEvents = 'none'; const bt = document.querySelector('.built'); if (bt) bt.innerHTML = st.got.map(k => esc(st.u[k])).join(' ');
+      } else if (g3) { bubPop(i); chime(); setTimeout(() => same(c) && draw(), 650); }
+      else { chime(); el.classList.add('pop'); setTimeout(() => same(c) && draw(), 180); }
+    } else { c.mist++; chime('bad'); if (g3) bubWrong(i); else { el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); } }
   },
   spotTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.w2[i]);
     if (st.bad.includes(i)) { st.found = true; chime(); draw(); }
     else { c.mist++; st.wrong++; chime('bad'); el.classList.add('no'); if (st.wrong >= 2) { st.tip = true; draw(); } }
-  },
-  memTap: el => {
-    const c = sess.cur, st = c.st, i = +el.dataset.i; if (st.busy || st.open.includes(i) || st.matched.has(i)) return;
-    st.open.push(i); draw();
-    if (st.open.length === 2) {
-      const [x, y] = st.open;
-      if (st.cards[x].pair === st.cards[y].pair) { st.matched.add(x); st.matched.add(y); st.open = []; chime(); setTimeout(() => same(c) && draw(), 300); }
-      else { c.mist++; st.busy = true; chime('bad'); setTimeout(() => { if (!same(c)) return; st.open = []; st.busy = false; draw(); }, 900); }
-    }
   },
   seqTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i;
@@ -2852,6 +2882,7 @@ const A = {
     draw();
   },
   gameStart: el => startGame(el.dataset.g),
+  gameLearn: () => { stopAudio(); sess = null; startMode('new'); },
   gameAgain: () => { const g = sess.q[0].game; sess = null; startGame(g); },
   sideGame: el => {
     const g = el.dataset.g; closeModal();
@@ -2996,7 +3027,6 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const m = { pin: 'pinGo', ans: 'mathGo', nm: 'create', npin: 'savePin' }[e.target.id]; if (m) { e.preventDefault(); A[m](); }
 });
-window.addEventListener('hashchange', route);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (R().name !== 'lesson') draw(); });
 window.addEventListener('appinstalled', () => { deferredPrompt = null; });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });

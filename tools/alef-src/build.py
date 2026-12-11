@@ -5,6 +5,7 @@ rd=lambda n:(B/'src'/n).read_text(encoding='utf8')
 css=rd('style.css')+rd('ale.css'); js=rd('app.js')
 M='Object.assign(A, ALA);\n'
 assert js.count(M)==1
+js=js.replace('const same = (c)', rd('bub.js')+'\nconst same = (c)',1)
 js=js.replace(M, rd('ale-paths.js')+'\n'+rd('ale-data.js')+'\n'+rd('ale.js')+'\n'+M+'Object.assign(A, ALE_ACT);\n')
 assert '</script' not in js.lower() and '</style' not in css.lower()
 (OUT/'index.html').write_text(rd('shell.html').replace('@@CSS@@',css).replace('@@JS@@',js),encoding='utf8')

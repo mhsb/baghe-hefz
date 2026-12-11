@@ -422,3 +422,6 @@ main{position:relative;z-index:0}
 .alf-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.alf-o{font-size:2.4rem;min-height:96px}.alf-o.ok{background:#d9f5e3;box-shadow:0 0 0 3px var(--leaf)}
 
 [hidden]{display:none!important}
+.bub3d{position:relative;height:340px;margin-top:10px;border-radius:26px;overflow:hidden;background:#cfeff0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6),0 6px 18px rgba(22,50,79,.12);touch-action:manipulation}
+.bub3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.b3w{position:absolute;left:0;top:0;background:transparent;border:0;padding:6px 2px;font-family:var(--quran);line-height:1.5;color:#0f2c4a;text-align:center;direction:rtl;cursor:pointer;text-shadow:0 0 6px #fff,0 0 2px #fff;-webkit-tap-highlight-color:transparent;will-change:transform;white-space:normal;word-break:keep-all}

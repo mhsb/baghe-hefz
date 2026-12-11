@@ -65,3 +65,4 @@ body.speaking .mas svg{animation:masNod .5s ease-in-out infinite alternate}
 .mas-bar{display:block;height:9px;border-radius:9px;background:#e4ecdf;overflow:hidden}.mas-bar u{display:block;height:100%;background:var(--leaf,#2f9e6a);border-radius:9px}
 .mas-hello{display:flex;align-items:center;gap:10px}.mas-hello h1{margin:0}.mas.hello{width:62px}
 .ale-top .mas.mini{margin-inline-start:auto}
+.steps:has(i.long){background:var(--bg2);border-radius:99px;overflow:hidden;gap:0}.steps i.long{background:var(--gold)}
