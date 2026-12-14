@@ -343,6 +343,8 @@ function draw() {
     nav.innerHTML = `<div class="in">${tab('home', 'home', 'امروز')}${tab('garden', 'garden', 'باغ من')}${tab('alf', 'alf', 'الفبا')}${tab('games', 'games', 'بازی‌ها')}${tab('parents', 'lock', 'والدین')}</div>`;
     nav.hidden = false; top.hidden = false;
   } else { top.innerHTML = ''; nav.innerHTML = ''; nav.hidden = true; top.hidden = true; }
+  const vxg = v === 'lesson' && sess && sess.q[0] && sess.q[0].full ? sess.q[0].game : '';
+  vxTex(); document.body.classList.toggle('vx', !!vxg); document.body.dataset.vx = vxg;
   $('#main').innerHTML = (VIEW[v] || VIEW.home)(arg);
   if (VIEW[v + '_after']) VIEW[v + '_after'](arg);
   if (document.getElementById('b3c')) bubStart();
@@ -496,7 +498,7 @@ function orderedUnlearned(from) {
 }
 function startSession(queue) {
   if (!queue.length) { toast('فعلاً چیزی برای تمرین نیست'); return; }
-  sess = { q: queue, i: 0, stars: 0, newN: [], rev: 0, good: 0, surahDone: null, gs: 0, bs: 0, gstar: 0, newRec: false };
+  sess = { q: queue, i: 0, stars: 0, newN: [], rev: 0, good: 0, surahDone: null, gs: 0, bs: 0, gstar: 0, newRec: false, hp: 3, score: 0, over: false, weak: new Set(), bonus: 0, rec0: queue[0].game && queue[0].full ? recOf(queue[0].game) : 0 };
   beginItem(); go('lesson');
 }
 function startMode(mode) {
@@ -584,16 +586,18 @@ function lessonHead() {
   const c = sess.cur, n = sess.q.length;
   const bars = n > 24 ? `<i class="long" style="flex:none;width:${Math.round(100 * sess.i / n)}%;max-width:100%"></i>` : sess.q.map((_, i) => `<i class="${i < sess.i ? 'done' : i === sess.i ? 'on' : ''}"></i>`).join('');
   const g = n && sess.q[0].game, lab = g ? `${GAMES[g].emoji} ${GAMES[g].name}` : c && c.it.t === 'new' ? '🌱 آیهٔ جدید' : '💧 مرور';
-  return `<div class="qhead"><span>${lab} · ${fa(Math.min(sess.i + 1, n))} از ${fa(n)}</span><button class="x" data-act="quit" aria-label="خروج">✕</button></div><div class="steps" aria-hidden="true">${bars}</div>`;
+  const hud = g && sess.q[0].full ? `<div class="hud"><span class="hearts" aria-label="جان‌های باقی‌مانده">${heartsHtml(sess.hp)}</span><span class="hsc">امتیاز <b>${fa(sess.score)}</b></span><span class="hbs">🏆 <b>${fa(Math.max(recOf(g), sess.score))}</b></span></div>` : '';
+  return `<div class="qhead"><span>${lab} · ${fa(Math.min(sess.i + 1, n))} از ${fa(n)}</span><button class="x" data-act="quit" aria-label="خروج">✕</button></div>${hud}<div class="steps" aria-hidden="true">${bars}</div>`;
 }
 const BISM_T = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
 const bismLine = (s, a) => a === 1 && s !== 1 ? `<div class="bism" aria-label="بسم‌الله"><small>بسم‌الله (جدا از آیهٔ ۱)</small>${BISM_T}</div>` : '';
 const where = it => `<div class="muted" style="text-align:center;font-weight:700">سورهٔ ${esc(byId[it.s].fa)}${it.multi ? '' : ' · آیهٔ ' + fa(it.a)}</div>${it.multi ? '' : bismLine(it.s, it.a)}`;
 VIEW.lesson = () => {
-  if (sess.i >= sess.q.length) return lessonEnd();
+  if (sess.over) return vxWrap(lessonHead(), gameOver());
+  if (sess.i >= sess.q.length) return isInf() ? vxWrap(lessonHead(), lessonEnd()) : lessonEnd();
   const c = sess.cur, it = c.it, kind = c.steps[c.si], st = c.st, w = words(it.s, it.a);
-  let h = lessonHead();
-  if (c.done) return h + feedback();
+  const head = lessonHead(); let h = '';
+  if (c.done) return vxWrap(head, feedback());
   const stepBar = c.it.t === 'new' && c.steps.length > 1 ? `<div class="steps" aria-hidden="true" style="margin-top:0">${c.steps.map((_, i) => `<i class="${i < c.si ? 'done' : i === c.si ? 'on' : ''}"></i>`).join('')}</div>` : '';
   h += stepBar + where(it);
   if (kind === 'listen') {
@@ -634,11 +638,17 @@ VIEW.lesson = () => {
       ${st.revealed ? rateButtons(it, c) :
         `<div class="stack" style="margin-top:14px"><button class="btn gold" data-act="reveal">نشانم بده</button><p class="muted" style="text-align:center;margin:0">روی جای خالی بزنی، همان کلمه باز می‌شود.</p></div>`}`;
   }
-  return h;
+  return vxWrap(head, h);
 };
 function feedback() {
   const c = sess.cur, it = c.it, r = c.res;
   const isNew = it.t === 'new', g = it.game;
+  if (g && it.full) {
+    const m = c.mist, good = !m;
+    return `<div class="card empty fb"><div class="big-emoji">${good ? '💎' : '👏'}</div><h1 style="font-size:1.3rem">${good ? 'عالی! بدون اشتباه' : 'آفرین! ادامه بده'}</h1>
+      <p class="pts"><b>+${fa(c.pts || 0)} امتیاز</b>${good && sess.gs > 1 ? ` · 🔥 ${fa(sess.gs)} بار پشت‌سرهم` : ''}</p>${good ? '' : `<p class="muted">${fa(m)} اشتباه. بدون اشتباه، امتیاز بیشتری می‌گیری</p>`}
+      <div style="margin-top:12px"><button class="btn" data-act="nextItem">${sess.i + 1 >= sess.q.length ? 'تمام' : 'بعدی'}</button></div></div>`;
+  }
   if (g) {
     const good = r === 'good';
     return `<div class="card empty" style="margin-top:14px"><div class="big-emoji">${good ? '🎉' : '👏'}</div><h1 style="font-size:1.3rem">${good ? 'عالی بود! بدون اشتباه' : 'آفرین! تمامش کردی'}</h1>${good && sess.gs > 1 ? `<p><b>🔥 ${fa(sess.gs)} بار پشت‌سرهم بدون اشتباه</b></p>` : ''}${good ? '<p class="muted">+۱ ستاره ⭐</p>' : '<p class="muted">دفعهٔ بعد بدون اشتباه هم می‌شود</p>'}
@@ -651,13 +661,25 @@ function feedback() {
   return `<div class="card empty" style="margin-top:14px"><div class="big-emoji">${emoji}</div><h1 style="font-size:1.3rem">${msg}</h1>${sub}${sd}
     <div style="margin-top:12px"><button class="btn" data-act="nextItem">${sess.i + 1 >= sess.q.length ? 'تمام' : 'بعدی'}</button></div></div>`;
 }
+function gameOver() {
+  const g = sess.q[0].game, best = recOf(g), nr = sess.score > sess.rec0, n = sess.q.length;
+  const weak = [...sess.weak].slice(0, 3).map(k => { const [a, b] = k.split(':'); return `سورهٔ ${esc(byId[a].fa)} · آیهٔ ${fa(b)}`; });
+  return `<div class="card empty" style="margin-top:14px"><div class="hearts big" aria-hidden="true">${heartsHtml(0)}</div><h1 style="font-size:1.4rem">قلب‌هایت تمام شد!</h1>
+    <p class="muted" style="margin:0">سه اشتباه شد، پس دوباره از اول شروع می‌کنیم. اشکالی ندارد، هر دور یاد می‌گیری!</p>
+    ${nr ? `<div class="card gold-note"><b>🏆 رکورد تازه! ${fa(sess.score)} امتیاز</b></div>` : ''}
+    <div class="stat-grid" style="margin:14px 0"><div><b>${fa(sess.score)}</b><span>امتیاز این دور</span></div><div><b>${fa(sess.good)} از ${fa(n)}</b><span>بدون اشتباه</span></div><div><b>${fa(best)}</b><span>🏆 رکورد تو</span></div></div>
+    ${weak.length ? `<div class="card" style="background:#fff7dc;margin:10px 0;text-align:start"><b>این آیه‌ها را بیشتر مرور کن:</b><div class="muted" style="margin-top:4px">${weak.join('<br>')}</div></div>` : ''}
+    <div class="stack" style="margin-top:12px"><button class="btn gold" data-act="gameAgain">از اول شروع کن 🔁</button><button class="btn ghost" data-act="endSess" data-to="games">بازی‌های دیگر</button><button class="btn ghost" data-act="endSess" data-to="">صفحهٔ اصلی</button></div></div>`;
+}
 function lessonEnd() {
   const p = P(), rec = p.days[today()] || {}, g = sess.q[0] && sess.q[0].game;
   if (g && sess.q[0].full) {
-    const n = sess.q.length, best = recOf(g);
+    const n = sess.q.length, best = recOf(g), nr = sess.score > sess.rec0;
     return `<div class="card empty" style="margin-top:24px"><div class="big-emoji">${GAMES[g].emoji}</div><h1>آفرین ${esc(p.name)}!</h1>
-    ${sess.newRec ? `<div class="card" style="background:#fff3c4;margin:10px 0"><b>🏆 رکورد تازه! ${fa(sess.bs)} آیهٔ پشت‌سرهم بدون اشتباه</b></div>` : ''}
-    <div class="stat-grid" style="margin:14px 0"><div><b>${fa(sess.good)} از ${fa(n)}</b><span>بدون اشتباه</span></div><div><b>${fa(sess.bs)}</b><span>بهترین پشت‌سرهم این دور</span></div><div><b>${fa(best)}</b><span>🏆 رکورد تو</span></div></div>
+    ${nr ? `<div class="card gold-note"><b>🏆 رکورد تازه! ${fa(sess.score)} امتیاز</b></div>` : ''}
+    <div class="hearts big" aria-hidden="true">${heartsHtml(sess.hp)}</div>
+    <div class="stat-grid" style="margin:14px 0"><div><b>${fa(sess.score)}</b><span>امتیاز این دور</span></div><div><b>${fa(sess.good)} از ${fa(n)}</b><span>بدون اشتباه</span></div><div><b>${fa(best)}</b><span>🏆 رکورد تو</span></div></div>
+    ${sess.bonus ? `<p class="muted" style="margin:0">پاداش قلب‌های باقی‌مانده: +${fa(sess.bonus)} امتیاز</p>` : ''}
     <div class="card" style="background:#eaf6ef;margin:10px 0;text-align:start"><b>🌱 همهٔ آیه‌هایی که تا حالا حفظ کرده‌ای را بازی کردی!</b><p class="muted" style="margin:6px 0 10px">هر آیهٔ تازه‌ای که بکاری، بازی‌ها بزرگ‌تر می‌شوند و می‌توانی رکوردت را بالاتر ببری.</p><button class="btn" data-act="gameLearn">آیهٔ تازه بکارم</button></div>
     <div class="stack" style="margin-top:12px"><button class="btn gold" data-act="gameAgain">یک بار دیگر 🔁</button><button class="btn ghost" data-act="endSess" data-to="games">بازی‌های دیگر</button><button class="btn ghost" data-act="endSess" data-to="">صفحهٔ اصلی</button></div></div>`;
   }
@@ -675,14 +697,14 @@ function completeItem(res) {
   if (it.t === 'new') {
     plantNew(it.s, it.a); addStars(3); sess.stars += 3; sess.newN.push(it); dayRec().nw++;
     if (surahStats(it.s).done) { sess.surahDone = it.s; celebrate(70); chime('big'); } else { celebrate(14); chime(); }
+  } else if (it.game && it.full) {
+    if (sess.over) return;
+    const m = c.mist, pts = m === 0 ? 100 + 10 * Math.min(sess.gs, 9) : Math.max(20, 100 - 35 * m);
+    c.pts = pts;
+    if (m === 0) { sess.good++; sess.gs++; sess.bs = Math.max(sess.bs || 0, sess.gs); if (++sess.gstar <= 10) { addStars(1); sess.stars++; } chime('big'); } else { sess.gs = 0; chime(); }
+    addScore(pts); touchDay();
   } else if (it.game) {
-    const rc = (P().rec = P().rec || {}), e = rc[it.game] = rc[it.game] || { b: 0 };
-    if (res === 'good') {
-      sess.good++; sess.gs = (sess.gs || 0) + 1; sess.bs = Math.max(sess.bs || 0, sess.gs);
-      if (sess.gs > e.b) { if (e.b > 0) sess.newRec = true; e.b = sess.gs; }
-      if (++sess.gstar <= 10) { addStars(1); sess.stars++; }   // سقف ستارهٔ هر دور بازی: ۱۰
-      chime('big');
-    } else { sess.gs = 0; chime(); }
+    if (res === 'good') { sess.good++; addStars(1); sess.stars++; chime('big'); } else chime();
     touchDay();
   } else if (!it.pr && !it.retry) {
     grade(it.s, it.a, res); touchDay(); dayRec().rv++; sess.rev++;
@@ -781,7 +803,27 @@ function exportBackup() { const blob = new Blob([JSON.stringify(S)], { type: 'ap
 const MARKS = /[ً-ٰٟۖ-ۭـ]/;
 const cutUnits = (w, n) => { const out = [], z = w.length / n; for (let i = 0; i < n; i++) out.push(w.slice(Math.round(i * z), Math.round((i + 1) * z)).join(' ')); return out.filter(Boolean); };
 const shufNot = a => { let b = shuffle(a); for (let t = 0; t < 8 && b.every((v, i) => v === a[i]); t++) b = shuffle(a); return b; };
-const mistake = () => { if (sess && sess.cur) sess.cur.mist++; };
+const mistake = () => { if (sess && sess.cur) hurt(sess.cur); };
+const isInf = () => !!(sess && sess.q && sess.q[0] && sess.q[0].full);
+function hurt(c) {                                                  // هر اشتباه: یک اشتباه برای آیه، و در بازی‌های بی‌نهایت یک قلب کم می‌شود
+  c.mist += 1;
+  if (!isInf() || sess.over) return;
+  sess.hp = Math.max(0, sess.hp - 1); sess.gs = 0; sess.weak.add(c.it.s + ':' + c.it.a);
+  hudDraw(true);
+  if (sess.hp === 0) { sess.over = true; stopAudio(); const me = sess; setTimeout(() => { if (sess === me && me.over) { chime('bad'); draw(); window.scrollTo(0, 0); } }, 900); }
+}
+function addScore(n) {
+  const g = sess.q[0].game, rc = (P().rec = P().rec || {}), e = rc[g] = rc[g] || { s: 0 };
+  sess.score += n; if (sess.score > e.s) e.s = sess.score; save(); hudDraw(false);
+}
+const heartsHtml = (hp, lost) => [0, 1, 2].map(i => `<i class="ht${i < hp ? '' : ' off'}${lost && i === hp ? ' lost' : ''}">${heartSvg(i < hp)}</i>`).join('');
+function hudDraw(hit) {
+  const h = document.querySelector('.hud'); if (!h || !sess) return;
+  h.querySelector('.hearts').innerHTML = heartsHtml(sess.hp, hit); h.querySelector('.hsc b').textContent = fa(sess.score);
+  h.querySelector('.hbs b').textContent = fa(Math.max(recOf(sess.q[0].game), sess.score));
+  if (hit) { h.classList.remove('hit'); void h.offsetWidth; h.classList.add('hit'); }
+}
+const vxWrap = (head, body) => isInf() ? head + `<div class="vxp">${body}</div>` : head + body;
 const contBtn = '<div style="margin-top:14px"><button class="btn gold" data-act="wNext">ادامه</button></div>';
 const clusters = word => { const cl = []; for (const ch of word) { if (MARKS.test(ch) && cl.length) cl[cl.length - 1] += ch; else cl.push(ch); } return cl; };
 const baseOf = c => c.replace(MARKS, '');
@@ -828,7 +870,7 @@ function pzPlace(pc, slot) {
   const c = sess && sess.cur; if (!c || c.steps[c.si] !== 'puzzle') return; const st = c.st;
   if (st.slots[slot] != null || st.slots.includes(pc)) return;
   if (st.u[pc] === st.u[slot]) { st.slots[slot] = pc; st.sel = null; chime(); draw(); }
-  else { c.mist++; chime('bad'); const el = document.querySelector(`.pz-piece[data-pc="${pc}"]`), sl = document.querySelector(`.pz-slot[data-slot="${slot}"]`); [el, sl].forEach(x => { if (x) { x.classList.add('no'); setTimeout(() => x.classList.remove('no'), 450); } }); }
+  else { hurt(c); chime('bad'); const el = document.querySelector(`.pz-piece[data-pc="${pc}"]`), sl = document.querySelector(`.pz-slot[data-slot="${slot}"]`); [el, sl].forEach(x => { if (x) { x.classList.add('no'); setTimeout(() => x.classList.remove('no'), 450); } }); }
 }
 
 /* ---- حباب کلمه ---- */
@@ -904,7 +946,7 @@ WG.seq = {
   html: (it, st) => {
     const solved = st.picked.length === it.set.length;
     return `<p class="prompt">${solved ? 'آفرین! ترتیب درست است. همه را پشت‌سرهم بلند بخوان' : `آیه‌های سورهٔ ${esc(byId[it.set[0].s].fa)} را به ترتیب بچین`}</p>
-      <div class="seq-slots">${it.set.map((x, j) => st.picked[j] != null ? `<div class="seq-slot full"><b>${fa(j + 1)}</b><span>${esc(ayText(it.set[st.picked[j]]))}</span></div>` : `<div class="seq-slot"><b>${fa(j + 1)}</b></div>`).join('')}</div>
+      <div class="seq-slots">${it.set.map((x, j) => st.picked[j] != null ? `<div class="seq-slot full" style="--j:${j}"><b>${fa(j + 1)}</b><span>${esc(ayText(it.set[st.picked[j]]))}</span></div>` : `<div class="seq-slot" style="--j:${j}"><b>${fa(j + 1)}</b></div>`).join('')}</div>
       ${solved ? contBtn : `<div class="seq-bank">${st.bank.filter(i => !st.picked.includes(i)).map(i => `<button class="seq-card" data-act="seqTap" data-i="${i}">${esc(ayText(it.set[i]))}</button>`).join('')}</div>`}`;
   }
 };
@@ -925,14 +967,14 @@ WG.lp = {
 
 /* ============ فضای بازی‌ها ============ */
 const GAMES = {
-  puzzle: { emoji: '🧩', name: 'پازل آیه', desc: 'تکه‌های آیه را بکش و جای درستشان بگذار', hue: 205, kind: 'puzzle', need: w => w.length >= 3 },
-  bubbles: { emoji: '🫧', name: 'حباب‌های کلمه', desc: 'حباب‌ها را به ترتیب آیه بترکان', hue: 185, kind: 'bubbles', need: w => w.length >= 2 },
-  spot: { emoji: '🔍', name: 'اشتباه‌یاب', desc: 'جای اشتباه آیه را پیدا کن', hue: 18, kind: 'spot', need: w => w.length >= 2 },
-  blank: { emoji: '✏️', name: 'جای خالی', desc: 'کلمهٔ جاافتاده را پیدا کن', hue: 150, kind: 'blank', need: w => w.length >= 2 },
-  seq: { emoji: '🪜', name: 'ردیف آیه‌ها', desc: 'آیه‌های پشت‌سرهم را مرتب کن', hue: 335, kind: 'seq', multi: true },
-  listen: { emoji: '🎧', name: 'گوش‌تیز', desc: 'آیه را بشنو و پیدایش کن', hue: 45, kind: 'lp', need: () => true }
+  puzzle: { emoji: '🧩', name: 'پازل آیه', bt: 'planks', desc: 'روی میز ساخت، تکه‌های آیه را سر جایشان بگذار', hue: 205, kind: 'puzzle', need: w => w.length >= 3 },
+  bubbles: { emoji: '🫧', name: 'حباب‌های کلمه', bt: 'water', desc: 'زیر آب، حباب‌ها را به ترتیب آیه بترکان', hue: 185, kind: 'bubbles', need: w => w.length >= 2 },
+  spot: { emoji: '⛏️', name: 'اشتباه‌یاب', bt: 'stone', desc: 'بلوک اشتباه را پیدا کن و با کلنگ بشکن', hue: 18, kind: 'spot', need: w => w.length >= 2 },
+  blank: { emoji: '🧱', name: 'جای خالی', bt: 'grass', desc: 'بلوک جاافتاده را از جعبه‌ابزار بردار و بگذار', hue: 150, kind: 'blank', need: w => w.length >= 2 },
+  seq: { emoji: '🪜', name: 'ردیف آیه‌ها', bt: 'cobble', desc: 'آیه‌ها را مثل پله‌ها به ترتیب بچین', hue: 335, kind: 'seq', multi: true },
+  listen: { emoji: '🎵', name: 'گوش‌تیز', bt: 'note', desc: 'صدای نوت‌بلاک را بشنو و صندوق درست را باز کن', hue: 45, kind: 'lp', need: () => true }
 };
-const recOf = id => ((P().rec || {})[id] || {}).b || 0;
+const recOf = id => ((P().rec || {})[id] || {}).s || 0;
 const learnedList = () => Object.keys(P().ay).map(k => { const [s, a] = k.split(':').map(Number), x = P().ay[k]; return { s, a, b: x.b, d: x.d }; });
 const weakFirst = l => l.map(x => ({ x, r: x.b + Math.random() * 2.5 - (x.d <= today() ? 1 : 0) })).sort((p, q) => p.r - q.r).map(o => o.x);
 function buildGame(id) {              // به اندازهٔ همهٔ آیه‌های حفظ‌شده سؤال دارد (هر آیه یک بار، به ترتیب تصادفی)
@@ -961,10 +1003,10 @@ VIEW.games = () => {
   const nL = learnedList().length;
   const cards = Object.entries(GAMES).map(([id, g]) => {
     const ok = nL && buildGame(id).length > 0;
-    return `<button class="gcard" style="--gh:${g.hue}" data-act="gameStart" data-g="${id}" ${ok ? '' : 'disabled'}><span class="gem" aria-hidden="true">${g.emoji}</span><span class="gtx"><b>${g.name}</b><small>${ok ? g.desc + (recOf(id) ? ' · 🏆 رکورد: ' + fa(recOf(id)) : '') : gameReason(id)}</small></span><span class="go" aria-hidden="true">‹</span></button>`;
+    return `<button class="gcard" style="--gh:${g.hue}" data-act="gameStart" data-g="${id}" ${ok ? '' : 'disabled'}><span class="gem blk" style="--bt:var(--t-${g.bt})" aria-hidden="true">${g.emoji}</span><span class="gtx"><b>${g.name}</b><small>${ok ? g.desc + (recOf(id) ? ' · 🏆 رکورد: ' + fa(recOf(id)) + ' امتیاز' : '') : gameReason(id)}</small></span><span class="go" aria-hidden="true">‹</span></button>`;
   }).join('');
   return `<div class="stack"><h1>بازی‌ها</h1>
-    <p class="muted" style="margin:0">با آیه‌هایی که کاشته‌ای بازی کن تا محکم‌تر شوند. هر دورِ بی‌اشتباه یک ستاره دارد ⭐</p>
+    <p class="muted" style="margin:0">با آیه‌هایی که کاشته‌ای، در دنیای بلوکی بازی کن. هر دور ۳ قلب داری؛ با سه اشتباه از اول شروع می‌کنی. امتیازت ثبت می‌شود و رکوردت می‌ماند 🏆</p>
     ${nL ? '' : '<div class="card"><b>🌱 اول چند آیه بکار</b><p class="muted" style="margin:6px 0 0">بعد از کاشتن آیه‌ها، بازی‌ها باز می‌شوند.</p></div>'}
     <div>${cards}</div>
     ${runCard()}${worldCard()}</div>`;
@@ -2772,7 +2814,7 @@ function cleanWd(w) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 90 || Math.abs(y) > 90) continue; out.b.push({ s, x, y, n: Math.max(0, Math.min(byId[s].v.length, Math.round(+b.n) || 0)) }); }
   return out;
 }
-const cleanRec = r => { const o = {}; for (const k in (r || {})) if (GAMES[k]) o[k] = { b: Math.max(0, Math.min(99999, Math.floor(+(r[k] || {}).b || 0))) }; return o; };
+const cleanRec = r => { const o = {}; for (const k in (r || {})) if (GAMES[k]) o[k] = { s: Math.max(0, Math.min(9999999, Math.floor(+(r[k] || {}).s || 0))) }; return o; };
 function cleanProfile(p) {
   const n = x => Number.isFinite(+x) ? +x : 0;
   const q = { id: String(p.id || uid()).replace(/[^\w-]/g, ''), name: String(p.name || 'کودک').slice(0, 20), av: AVATARS.includes(p.av) ? p.av : AVATARS[0],
@@ -2816,7 +2858,7 @@ const A = {
   sheet: el => sheet(+el.dataset.s, +el.dataset.a),
   quit: () => confirmBox('درس نیمه‌کاره بماند؟ آیه‌هایی که تمام کرده‌ای ذخیره شده‌اند.', 'خروج', () => { stopAudio(); sess = null; go(''); }),
   endSess: el => { stopAudio(); const to = el.dataset.to; sess = null; go(to); },
-  nextItem: () => { sess.i++; if (sess.i >= sess.q.length) endOfSessionAward(); else beginItem(); draw(); window.scrollTo(0, 0); },
+  nextItem: () => { sess.i++; if (sess.i >= sess.q.length) { if (isInf() && !sess.over && sess.hp > 0) { sess.bonus = sess.hp * 50; addScore(sess.bonus); } endOfSessionAward(); } else beginItem(); draw(); window.scrollTo(0, 0); },
   step: () => { const c = sess.cur; if (c.steps[c.si] === 'listen') { stopAudio(); c.st.run++; } advance(); },
   play: () => listenLoop(),
   readAloud: () => { const st = sess.cur.st; if (st.done < st.n) st.done++; draw(); },
@@ -2837,16 +2879,16 @@ const A = {
     if (o.ok) {
       el.classList.add('ok'); chime(); document.querySelectorAll('.opts .opt').forEach(b => b.disabled = true);
       setTimeout(() => { if (!same(c)) return; st.k++; if (st.k >= st.hidden.length) advance(); else { st.opts = blankOpts(st, words(c.it.s, c.it.a), c.it); draw(); } }, 500);
-    } else { c.mist++; st.wrong++; el.classList.add('no'); el.disabled = true; chime('bad'); }
+    } else { hurt(c); st.wrong++; el.classList.add('no'); el.disabled = true; chime('bad'); }
   },
   oPick: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.u[i]);
     if (st.u[i] === st.u[st.placed.length]) { st.placed.push(i); chime(); draw(); }
-    else { c.mist++; el.classList.add('no'); chime('bad'); setTimeout(() => el.classList.remove('no'), 500); }
+    else { hurt(c); el.classList.add('no'); chime('bad'); setTimeout(() => el.classList.remove('no'), 500); }
   },
   nPick: el => {
     const c = sess.cur, st = c.st; if (st.solved) return; const o = st.opts[+el.dataset.i]; playWordText(o.t);
-    if (o.ok) { o.cls = 'ok'; st.solved = true; chime(); } else { o.cls = 'no'; st.wrong++; c.mist++; chime('bad'); }
+    if (o.ok) { o.cls = 'ok'; st.solved = true; chime(); } else { o.cls = 'no'; st.wrong++; hurt(c); chime('bad'); }
     draw();
   },
   peek: el => { const c = sess.cur, st = c.st; st.shown.add(+el.dataset.i); draw(); },
@@ -2863,22 +2905,22 @@ const A = {
         bubPop(i); chime(); el.style.pointerEvents = 'none'; const bt = document.querySelector('.built'); if (bt) bt.innerHTML = st.got.map(k => esc(st.u[k])).join(' ');
       } else if (g3) { bubPop(i); chime(); setTimeout(() => same(c) && draw(), 650); }
       else { chime(); el.classList.add('pop'); setTimeout(() => same(c) && draw(), 180); }
-    } else { c.mist++; chime('bad'); if (g3) bubWrong(i); else { el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); } }
+    } else { hurt(c); chime('bad'); if (g3) bubWrong(i); else { el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); } }
   },
   spotTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.w2[i]);
-    if (st.bad.includes(i)) { st.found = true; chime(); draw(); }
-    else { c.mist++; st.wrong++; chime('bad'); el.classList.add('no'); if (st.wrong >= 2) { st.tip = true; draw(); } }
+    if (st.bad.includes(i)) { st.found = true; chime(); if (document.body.classList.contains('vx')) { vxMine(el); setTimeout(() => same(c) && draw(), 560); } else draw(); }
+    else { hurt(c); st.wrong++; chime('bad'); el.classList.add('no'); if (st.wrong >= 2) { st.tip = true; draw(); } }
   },
   seqTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i;
     if (i === st.picked.length) { st.picked.push(i); chime(); draw(); }
-    else { c.mist++; chime('bad'); el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); }
+    else { hurt(c); chime('bad'); el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); }
   },
   lpPlay: async () => { const c = sess.cur, st = c.st, it = c.it; st.played = true; const r = await playAyah(it.s, it.a); if (same(c) && r === 'fail') { st.noAudio = true; } if (same(c)) draw(); },
   lpPick: el => {
     const c = sess.cur, st = c.st; if (st.solved) return; const o = st.opts[+el.dataset.i];
-    if (o.ok) { o.cls = 'ok'; st.solved = true; chime(); } else { o.cls = 'no'; c.mist++; chime('bad'); }
+    if (o.ok) { o.cls = 'ok'; st.solved = true; chime(); } else { o.cls = 'no'; hurt(c); chime('bad'); }
     draw();
   },
   gameStart: el => startGame(el.dataset.g),

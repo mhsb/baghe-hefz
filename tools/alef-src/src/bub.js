@@ -4,12 +4,21 @@
 const BUB = { ok: null, cv: null, gl: null, raf: 0, t0: 0, list: [], px: 0, py: 0, tx: 0, ty: 0, W: 0, H: 0, st: null };
 const BUB_VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const BUB_FS = `precision highp float;
-uniform vec2 R;uniform float T;uniform vec2 P;
+uniform vec2 R;uniform float T;uniform vec2 P;uniform float PX;uniform float VX;
 uniform vec4 B[8];   // x,y,r,popAge(<0 = سالم)
 uniform vec4 C[8];   // wobblePhase, depth, hue, tint
 float h1(float n){return fract(sin(n*91.345)*47453.5453);}
 vec3 bgAt(vec2 q){
   vec2 uv=q/R;uv.y=1.-uv.y;
+  if(VX>.5){
+    vec3 c=mix(vec3(.05,.14,.46),vec3(.22,.50,.86),smoothstep(0.,1.,uv.y));
+    float x=uv.x*R.x/R.y;
+    float ray=sin(x*5.+uv.y*2.2+T*.25)*sin(x*9.-uv.y*3.+T*.17);
+    c+=vec3(.05,.09,.12)*smoothstep(.2,.9,ray)*uv.y;
+    float ca=sin(x*18.+T*.6+sin(uv.y*14.+T*.5)*1.4)*sin(uv.y*16.-T*.4+sin(x*12.)*1.2);
+    c+=vec3(.05,.09,.1)*smoothstep(.6,1.,ca)*(.4+uv.y*.6);
+    return c;
+  }
   vec3 top=vec3(.86,.96,.98),bot=vec3(.58,.84,.86);
   vec3 c=mix(bot,top,smoothstep(0.,1.,uv.y));
   float x=uv.x*R.x/R.y;
@@ -23,6 +32,7 @@ vec3 bgAt(vec2 q){
 vec3 film(float h){return .5+.5*cos(6.2831*(h+vec3(0.,.33,.67)));}
 void main(){
   vec2 f=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);
+  if(PX>0.)f=(floor(f/PX)+.5)*PX;
   vec3 col=bgAt(f);
   for(int i=0;i<8;i++){
     vec4 b=B[i],c=C[i];
@@ -50,6 +60,7 @@ void main(){
         win*=smoothstep(1.,.7,r2);
         float rim=pow(max(dot(n,normalize(vec3(.5,-.65,.45))),0.),16.)*.28;
         vec3 body=refr*.97+irid+vec3(.5,.72,.86)*fr*.30+sp+win+rim*vec3(.8,.95,1.);
+        if(VX>.5)body+=vec3(.05,.12,.2)+irid*.5;
         body=mix(body,vec3(1.,.45,.42),c.w*.35*(.4+fr));
         float edge=smoothstep(1.06,.97,sqrt(r2));
         col=mix(col,body,edge);
@@ -78,6 +89,7 @@ void main(){
       }
     }
   }
+  if(VX>.5)col=floor(col*9.+.5)/9.;
   gl_FragColor=vec4(col,1.);
 }`;
 function bubSupported() {
@@ -94,9 +106,10 @@ function bubSetup(cv, st) {
   gl.useProgram(pr);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  BUB.vx = document.body.classList.contains('vx');
   if (BUB.st !== st) BUB.list = [];
   BUB.gl = gl; BUB.pr = pr; BUB.cv = cv; BUB.st = st;
-  BUB.u = { R: gl.getUniformLocation(pr, 'R'), T: gl.getUniformLocation(pr, 'T'), P: gl.getUniformLocation(pr, 'P'), B: gl.getUniformLocation(pr, 'B'), C: gl.getUniformLocation(pr, 'C') };
+  BUB.u = { R: gl.getUniformLocation(pr, 'R'), T: gl.getUniformLocation(pr, 'T'), P: gl.getUniformLocation(pr, 'P'), PX: gl.getUniformLocation(pr, 'PX'), VX: gl.getUniformLocation(pr, 'VX'), B: gl.getUniformLocation(pr, 'B'), C: gl.getUniformLocation(pr, 'C') };
   bubLayout();
   return true;
 }
@@ -110,7 +123,7 @@ function bubLayout() {                                              // اندا�
     const rad = Math.max(cell * .36, Math.min(cell * .5, cell * (.33 + .014 * len))) * (.9 + .16 * depth);
     return Object.assign({ i, t, len, depth, r: rad, x0: +st.pos[i].x / 100 * BUB.W, y0: +st.pos[i].y / 100 * BUB.H, ph: Math.random() * 6.28, ph2: Math.random() * 6.28, hue: Math.random(), pop: -1, shake: 0, sh0: 0, gone: !!st.got.includes(i) }, old && { ph: old.ph, ph2: old.ph2, hue: old.hue, pop: old.pop, shake: old.shake, sh0: old.sh0, gone: old.gone });
   });
-  BUB.list.forEach(b => { b.x0 = Math.min(BUB.W - b.r - 4, Math.max(b.r + 4, b.x0)); b.y0 = Math.min(BUB.H - b.r - 4, Math.max(b.r + 4, b.y0)); });
+  BUB.list.forEach(b => { b.x0 = Math.min(BUB.W - b.r - 4, Math.max(b.r + 4, b.x0)); b.y0 = Math.min(BUB.H - b.r - (BUB.vx ? 36 : 4), Math.max(b.r + 4, b.y0)); });
 }
 function bubFrame(now) {
   const cv = document.getElementById('b3c');
@@ -129,7 +142,7 @@ function bubFrame(now) {
   });
   gl.viewport(0, 0, cv.width, cv.height);
   gl.uniform2f(BUB.u.R, BUB.W, BUB.H); gl.uniform1f(BUB.u.T, T); gl.uniform2f(BUB.u.P, BUB.px, BUB.py);
-  const sc = BUB.dpr; gl.uniform2f(BUB.u.R, cv.width, cv.height);
+  const sc = BUB.dpr; gl.uniform2f(BUB.u.R, cv.width, cv.height); gl.uniform1f(BUB.u.PX, BUB.vx ? Math.max(3, Math.round(4 * sc)) : 0); gl.uniform1f(BUB.u.VX, BUB.vx ? 1 : 0);
   const sB = Bv.map((v, i) => i % 4 === 3 ? v : v * sc);              // مختصات بر حسب پیکسل بوم
   gl.uniform2f(BUB.u.P, BUB.px * sc, BUB.py * sc);
   const C2 = Cv.slice(); gl.uniform4fv(BUB.u.B, sB); gl.uniform4fv(BUB.u.C, C2);
