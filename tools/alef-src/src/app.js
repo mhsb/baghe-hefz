@@ -295,8 +295,9 @@ const TABS = ['garden', 'alf', 'games', 'parents'];
 const NAVD = () => (history.state && typeof history.state.d === 'number') ? history.state.d : 0;
 let navPend = null, navPrev = 'home';
 const lvlOf = p => { const n = (p || '').split('/')[0]; return !n ? 0 : (TABS.includes(n) && p === n) ? 1 : 2; };
-const goSet = (p, mode) => { const d = lvlOf(p) === 2 ? Math.max(2, NAVD() + (mode === 'push' ? 1 : 0)) : lvlOf(p); history[mode + 'State']({ d }, '', '#/' + p); };
+const goSet = (p, mode) => { const d = lvlOf(p) === 2 ? NAVD() + (mode === 'push' ? 1 : 0) : lvlOf(p); history[mode + 'State']({ d }, '', '#/' + p); };
 const go = p => {
+  if (p === 'home') p = '';
   if (location.hash.replace(/^#\/?/, '') === p && !navPend) { draw(); return; }
   const L = lvlOf(p), d = NAVD();
   if (L === 0) { if (d > 0) { navPend = { p: '', mode: 'replace' }; history.go(-d); } else draw(); return; }
@@ -2856,7 +2857,7 @@ const A = {
     startSession(shuffle(q).slice(0, 8));
   },
   sheet: el => sheet(+el.dataset.s, +el.dataset.a),
-  quit: () => confirmBox('درس نیمه‌کاره بماند؟ آیه‌هایی که تمام کرده‌ای ذخیره شده‌اند.', 'خروج', () => { stopAudio(); sess = null; go(''); }),
+  quit: () => confirmBox('درس نیمه‌کاره بماند؟ آیه‌هایی که تمام کرده‌ای ذخیره شده‌اند.', 'خروج', () => { const back = isInf() ? 'games' : ''; stopAudio(); sess = null; go(back); }),
   endSess: el => { stopAudio(); const to = el.dataset.to; sess = null; go(to); },
   nextItem: () => { sess.i++; if (sess.i >= sess.q.length) { if (isInf() && !sess.over && sess.hp > 0) { sess.bonus = sess.hp * 50; addScore(sess.bonus); } endOfSessionAward(); } else beginItem(); draw(); window.scrollTo(0, 0); },
   step: () => { const c = sess.cur; if (c.steps[c.si] === 'listen') { stopAudio(); c.st.run++; } advance(); },
