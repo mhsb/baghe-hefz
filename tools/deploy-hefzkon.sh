@@ -5,5 +5,5 @@ set -e
 SRC="$(cd "$(dirname "$0")/.." && pwd)"; DST="${1:-$HOME/inarobegir}/hefzkon"
 mkdir -p "$DST"
 rm -rf "$DST"; mkdir -p "$DST"
-for f in index.html sw.js manifest.json icon-192.png icon-512.png fonts audio images; do [ -e "$SRC/$f" ] && cp -r "$SRC/$f" "$DST/"; done
+for f in .htaccess index.html sw.js manifest.json icon-192.png icon-512.png fonts audio images; do [ -e "$SRC/$f" ] && cp -r "$SRC/$f" "$DST/"; done
 echo "copied to $DST"
