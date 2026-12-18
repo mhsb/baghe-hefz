@@ -60,7 +60,7 @@ void main(){
         win*=smoothstep(1.,.7,r2);
         float rim=pow(max(dot(n,normalize(vec3(.5,-.65,.45))),0.),16.)*.28;
         vec3 body=refr*.97+irid+vec3(.5,.72,.86)*fr*.30+sp+win+rim*vec3(.8,.95,1.);
-        if(VX>.5)body+=vec3(.05,.12,.2)+irid*.5;
+        if(VX>.5){body=mix(body*.6,body,smoothstep(.55,.95,sqrt(r2)));body+=win*.5;}
         body=mix(body,vec3(1.,.45,.42),c.w*.35*(.4+fr));
         float edge=smoothstep(1.06,.97,sqrt(r2));
         col=mix(col,body,edge);
