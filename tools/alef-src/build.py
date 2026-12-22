@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-import pathlib
-B=pathlib.Path(__file__).parent; OUT=B.parent/'baghe-hefz'
+import pathlib, json
+B=pathlib.Path(__file__).parent; OUT=B.parent.parent      # ریشهٔ ریپو
 rd=lambda n:(B/'src'/n).read_text(encoding='utf8')
-css=rd('style.css')+rd('ale.css')+rd('vx.css'); js=rd('app.js')
+css=rd('style.css')+rd('ale.css')+rd('vx.css'); js=''.join(q.read_text(encoding='utf8') for q in sorted((B/'src'/'app').glob('*.js')))   # تکه‌ها به ترتیب شمارهٔ نام
+have=sorted(q.stem for q in (OUT/'audio'/'alef').glob('*.mp3'))
 M='Object.assign(A, ALA);\n'
 assert js.count(M)==1
 js=js.replace('const same = (c)', rd('bub.js')+rd('vx.js')+'\nconst same = (c)',1)
-js=js.replace(M, rd('ale-paths.js')+'\n'+rd('ale-data.js')+'\n'+rd('ale.js')+'\n'+M+'Object.assign(A, ALE_ACT);\n')
+js=js.replace(M, rd('ale-paths.js')+'\n'+rd('ale-data.js')+'\nconst ALE_HAVE = new Set('+json.dumps(have)+');\n'+rd('ale.js')+'\n'+M+'Object.assign(A, ALE_ACT);\n')
 assert '</script' not in js.lower() and '</style' not in css.lower()
 (OUT/'index.html').write_text(rd('shell.html').replace('@@CSS@@',css).replace('@@JS@@',js),encoding='utf8')
 print('ok')
@@ -28,6 +29,9 @@ print(len(d['s']),'sounds')
 
 sw=(OUT/'sw.js').read_text(encoding='utf8')
 al=sorted(q.name for q in (OUT/'audio'/'alef').glob('*.mp3'))
-lst=", ".join(["'./'","'index.html'","'manifest.json'","'icon-192.png'","'icon-512.png'","'fonts/scheherazade-new-regular.woff2'"]+["'audio/alef/%s'"%n for n in al])
-sw2=re.sub(r"const FILES = \[.*?\];",lambda m:"const FILES = ["+lst+"];",sw,count=1,flags=re.S)
-(OUT/'sw.js').write_text(sw2,encoding='utf8'); print('sw files',len(al)+6)
+core=["./","index.html","manifest.json","icon-192.png","icon-512.png","fonts/scheherazade-new-regular.woff2"]
+js_list=lambda v:"["+", ".join("'%s'"%n for n in v)+"]"
+sw2,n1=re.subn(r"const FILES = \[.*?\];",lambda m:"const FILES = "+js_list(core)+";",sw,count=1,flags=re.S)
+sw2,n2=re.subn(r"const SOUNDS = \[.*?\];",lambda m:"const SOUNDS = "+js_list(['audio/alef/%s'%n for n in al])+";",sw2,count=1,flags=re.S)
+assert n1==n2==1
+(OUT/'sw.js').write_text(sw2,encoding='utf8'); print('sw files',len(core)+len(al))

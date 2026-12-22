@@ -21,7 +21,28 @@ function aleChime(f = 660) {
 }
 function aleAlt(id) {
   if (ALE_SIGN[id]) return 'mim-' + ALE_SIGN[id]; if (id.includes('~')) return id.split('~')[0];
-  const w = ALE_WORDS[id]; return w ? w.alt : null;
+  const w = ALE_WORDS[id]; return w && w.same ? w.alt : null;   // جایگزین فقط وقتی همان تلفظ است
+}
+/* ALE_HAVE را build.py از روی فایل‌های audio/alef می‌سازد. سؤالی که صدایش ضبط نشده پرسیده نمی‌شود. */
+const aleHas = id => {
+  if (!id || ALE_SHAPES[id]) return true;
+  id = String(id).split('~')[0]; id = ALE_ALIAS[id] || id;
+  return ALE_HAVE.has(id) || !!(ALE_WORDS[id] && ALE_WORDS[id].same && ALE_HAVE.has(ALE_WORDS[id].alt));
+};
+const aleAskable = q => q.k === 'q' ? aleHas(q.snd) : q.k === 'see' ? q.opts.every(aleHas) && (!q.pre || aleHas(q.pre)) : aleHas(q.say || q.target);
+function aleUsable(a) {   // فعالیت بدون موارد بی‌صدا؛ اگر چیزی نماند null
+  const some = (k, v) => v.length ? Object.assign({}, a, { [k]: v }) : null;
+  if (a.k === 'pick' || a.k === 'sort') return some('items', a.items.filter(aleHas));
+  if (a.k === 'memory') { const v = a.items.filter(aleHas); return v.length > 1 ? some('items', v) : null; }
+  if (a.k === 'say') return some('ids', a.ids.filter(aleHas));
+  if (a.k === 'rhythm') return some('seq', a.seq.filter(aleHas));
+  if (a.k === 'listen') return some('pairs', a.pairs.filter(p => p.every(aleHas)));
+  if (a.k === 'show') return a.frames.every(aleHas) ? a : null;
+  if (a.k === 'mark') {
+    if (a.words) return a.signs.every(aleHas) || a.words.every(aleHas) ? some('words', a.words.filter(aleHas)) : null;
+    return some('signs', a.signs.filter(sg => ALE_ITEMS[sg].ns ? a.letters.every(l => aleHas(l + '-' + ALE_SIGN[sg])) : aleHas(sg)));
+  }
+  return a;
 }
 function aleSnd(id, alt) {   // اگر صدای id نبود و alt داشتیم (یا id نام علامت/واژه/شکل بود)، صدای جایگزین پخش می‌شود
   if (!id) return Promise.resolve('none');
@@ -91,9 +112,11 @@ VIEW.alf_after = arg => { if (arg[0] === 'l') aleAfter(); };
 /* ----- راه‌اندازی درس ----- */
 function aleBegin(id) {
   const L = ALE_LESSONS[id]; if (!L) return;
-  const steps = []; if (L.intro) steps.push('intro'); else if (L.review.length) steps.push('rev');
-  steps.push('new', 'chk'); L.activities.forEach(a => steps.push('act')); if (L.assess) steps.push('asm'); steps.push('end');
-  ALE = { weakSet: new Set(), id, L, steps, si: 0, qi: 0, first: 0, tried: false, bad: [], retried: false, weak: false, list: null, ai: 0, st: {}, tok: ++aleTok };
+  const weakRev = Object.entries(aleD().items).filter(([k, v]) => v.w && k !== L.new && ALE_ITEMS[k] && ALE_ITEMS[k].t !== 'concept' && aleHas(k)).map(([k]) => k).slice(0, 2);
+  const acts = L.activities.map(aleUsable).filter(Boolean);
+  const steps = []; if (L.intro) steps.push('intro'); else if (L.review.length || weakRev.length) steps.push('rev');
+  steps.push('new', 'chk'); acts.forEach(a => steps.push('act')); if (L.assess) steps.push('asm'); steps.push('end');
+  ALE = { weakSet: new Set(), weakRev, acts, id, L, steps, si: 0, qi: 0, first: 0, tried: false, bad: [], retried: false, weak: false, list: null, ai: 0, st: {}, tok: ++aleTok };
   aleEnter(); go('alf/l/' + id); draw();
 }
 function aleKnown() {   // آنچه کودک تا همین درس دیده است
@@ -114,11 +137,11 @@ function aleOthers(id, n = 1) {
 }
 function aleEnter() {
   const ph = ALE.steps[ALE.si]; ALE.qi = 0; ALE.first = 0; ALE.tried = false; ALE.bad = []; ALE.st = {}; ALE.list = null; ALE.sel = null;
-  if (ph === 'rev') ALE.list = ALE.L.review.slice(0, 4).map((r, i) => { const o = aleOthers(r)[0] || 'star'; return i % 2 ? { k: 'see', show: r, opts: [r, o] } : { k: 'hear', say: r, opts: [r, o] }; });
+  if (ph === 'rev') ALE.list = [...new Set([...ALE.weakRev, ...ALE.L.review])].slice(0, 4).map((r, i) => { const o = aleOthers(r)[0] || 'star'; return i % 2 ? { k: 'see', show: r, opts: [r, o] } : { k: 'hear', say: r, opts: [r, o] }; });
   if (ph === 'chk') ALE.list = ALE.retried ? shuffle(ALE.L.checks) : ALE.L.checks;
   if (ph === 'asm') ALE.list = ALE.L.assess.map(r => ({ k: 'hear', say: r, opts: [r, ...aleOthers(r)] }));
   if (ph === 'act') {
-    const a = ALE.act = ALE.L.activities[ALE.steps.slice(0, ALE.si).filter(x => x === 'act').length]; ALE.tr = 0; ALE.found = 0; ALE.st.i = 0;
+    const a = ALE.act = ALE.acts[ALE.steps.slice(0, ALE.si).filter(x => x === 'act').length]; ALE.tr = 0; ALE.found = 0; ALE.st.i = 0;
     if (a.k === 'pick') ALE.list = Array.from({ length: a.rounds }, (x, i) => { const r = a.items[i % a.items.length]; return { k: 'hear', say: r, opts: [r, ...shuffle(a.items.filter(z => z !== r)).slice(0, 2)] }; }).sort(() => Math.random() - .5);
     if (a.k === 'teacher') ALE.list = [{ k: 'see', show: a.item, opts: [a.item, a.said], pre: a.said }];
     if (a.k === 'memory') ALE.st.cards = shuffle([...a.items.map(i => ({ id: i, t: 'c' })), ...a.items.map(i => ({ id: i, t: 's' }))]), ALE.st.open = [];
@@ -126,6 +149,10 @@ function aleEnter() {
     if (a.k === 'show') ALE.st.done = 0;
     if (a.k === 'sort') ALE.st.items = shuffle(a.items);
     if (a.k === 'dots') ALE.st.placed = [], ALE.st.miss = 0;
+  }
+  if (ph === 'rev' || ph === 'chk' || ph === 'asm') {
+    ALE.list = ALE.list.filter(aleAskable);
+    if (!ALE.list.length && ALE.si < ALE.steps.length - 1) { ALE.si++; aleEnter(); return; }
   }
   ALE.auto = ph;
 }
@@ -229,12 +256,13 @@ const ALE_ACT = {
   aleAns: el => {
     const q = ALE.list[ALE.qi], v = el.dataset.v, right = q.k === 'hear' ? q.say : q.k === 'see' ? q.show : q.k === 'q' ? q.right : q.target;
     if (v === right) {
+      if (!ALE.tried && ALE.steps[ALE.si] === 'rev') { const x = aleD().items[right]; if (x && x.w) { x.w = 0; save(); } }
       if (!ALE.tried) ALE.first++; else if (ALE.steps[ALE.si] === 'asm') ALE.weakSet.add(right); el.classList.add('ok'); aleChime(784); const my = ALE.tok;
       setTimeout(() => {
         if (!aleOk() || ALE.tok !== my) return; ALE.qi++; ALE.tried = false; ALE.bad = []; ALE.sel = null;
         if (ALE.qi < ALE.list.length) { ALE.auto = ALE.steps[ALE.si]; draw(); return; }
         const ph = ALE.steps[ALE.si];
-        if (ph === 'chk' && ALE.first < 2) { if (!ALE.retried) { ALE.retried = true; ALE.si--; aleEnter(); draw(); return; } ALE.weak = true; }
+        if (ph === 'chk' && ALE.first < Math.min(2, ALE.list.length)) { if (!ALE.retried) { ALE.retried = true; ALE.si--; aleEnter(); draw(); return; } ALE.weak = true; }
         aleNext();
       }, 700);
     } else { if (ALE.steps[ALE.si] === 'asm') ALE.weakSet.add(right); ALE.tried = true; ALE.bad.push(v); ALE.sel = null; el.classList.add('no'); setTimeout(() => aleSnd('again'), 150); setTimeout(() => aleOk() && draw(), 450); }

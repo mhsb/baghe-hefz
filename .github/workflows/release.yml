@@ -30,11 +30,14 @@ jobs:
       - name: Make timings.js (for opening index.html directly from a folder)
         run: |
           python3 -c "import json;open('audio/timings.js','w',encoding='utf8').write('window.HIFZ_TIMINGS='+json.dumps(json.load(open('audio/timings.json',encoding='utf8')))+';')"
+      - name: Build app from sources
+        run: python3 tools/alef-src/build.py
+
       - name: Package
         run: |
           mkdir dist
           APP="index.html sw.js manifest.json icon-192.png icon-512.png fonts README.md"
-          zip -r dist/baghe-hifz-app.zip $APP
+          zip -r dist/baghe-hifz-app.zip $APP audio/alef
           zip -r dist/baghe-hifz-full-offline.zip $APP audio images
           mkdir -p stage/BagheHifz && cp -r $APP audio images windows/* stage/BagheHifz/
           (cd stage && zip -qr ../dist/baghe-hifz-windows.zip BagheHifz)

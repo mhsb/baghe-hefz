@@ -31,7 +31,7 @@ const ALE_WORDS = {   // ch: واژه ؛ bare: بدون علامت درس ؛ alt
   'w-min': { ch: 'مِنْ', bare: 'مِن', alt: 'mim-i', g: 's' }, 'w-lam': { ch: 'لَمْ', bare: 'لَم', alt: 'lam-a', g: 's' }, 'w-hal': { ch: 'هَلْ', bare: 'هَل', alt: 'ha_soft-a', g: 's' },
   'w-bal': { ch: 'بَلْ', bare: 'بَل', alt: 'ba-a', g: 's' }, 'w-qad': { ch: 'قَدْ', bare: 'قَد', alt: 'qaf-a', g: 's' }, 'w-an': { ch: 'عَنْ', bare: 'عَن', alt: 'ayn-a', g: 's' },
   'w-lan': { ch: 'لَنْ', bare: 'لَن', alt: 'lam-a', g: 's' }, 'w-lama': { ch: 'لَمَ', alt: 'lam-a', g: 's' }, 'w-hala': { ch: 'هَلَ', alt: 'ha_soft-a', g: 's' },
-  'w-fii': { ch: 'فِي', alt: 'fa-ii', g: 'f' }, laa: { ch: 'لا', alt: 'lam-aa', g: 'f' },
+  'w-fii': { ch: 'فِي', alt: 'fa-ii', same: 1, g: 'f' }, laa: { ch: 'لا', alt: 'lam-aa', same: 1, g: 'f' },
   'w-inn': { ch: 'إِنْ', alt: 'alif-i', g: 'd' }, 'w-inna': { ch: 'إِنَّ', bare: 'إِنَ', alt: 'alif-i', g: 'd' }, 'w-rabi': { ch: 'رَبِ', alt: 'ra-a', g: 'd' },
   'w-rabbi': { ch: 'رَبِّ', bare: 'رَبِ', alt: 'ra-a', g: 'd' }, 'w-thuma': { ch: 'ثُمَ', alt: 'tha-u', g: 'd' }, 'w-thumma': { ch: 'ثُمَّ', bare: 'ثُمَ', alt: 'tha-u', g: 'd' },
   'w-lamma': { ch: 'لَمَّا', bare: 'لَمَا', alt: 'lam-a', g: 'd' },

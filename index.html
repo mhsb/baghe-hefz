@@ -640,13 +640,31 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 /* ============ ذخیره‌سازی ============ */
 const LS = 'baghe-hifz-v1';
 const fresh = () => ({ v: 1, active: null, set: { sound: true, rate: 1, repeats: 3, fs: 1, pin: '', img: true }, profiles: {} });
+let loadBroken = false;
 function load() {
-  try { const r = JSON.parse(localStorage.getItem(LS)); if (r && r.v === 1 && r.profiles) { r.set = Object.assign(fresh().set, r.set); return r; } } catch (e) { }
+  let raw = null;
+  try {
+    raw = localStorage.getItem(LS);
+    const r = JSON.parse(raw); if (r && r.v === 1 && r.profiles) { r.set = Object.assign(fresh().set, r.set); return r; }
+  } catch (e) { }
+  if (raw) {   // دادهٔ ناخوانا: پیش از هر ذخیره، یک نسخه از آن کنار گذاشته می‌شود
+    loadBroken = true;
+    try { localStorage.setItem(LS + '-broken-' + Date.now(), raw); } catch (e) { }
+  }
   return fresh();
 }
 let S = load();
 let storageOK = true;
-function save() { try { localStorage.setItem(LS, JSON.stringify(S)); storageOK = true; } catch (e) { storageOK = false; } }
+function save() {
+  try { localStorage.setItem(LS, JSON.stringify(S)); storageOK = true; }
+  catch (e) { if (storageOK) toast('پیشرفت ذخیره نشد! حافظهٔ دستگاه را بررسی کنید'); storageOK = false; }
+}
+/* اگر برنامه در زبانهٔ دیگری هم باز باشد، نسخهٔ تازه‌تر خوانده می‌شود تا روی آن نوشته نشود */
+window.addEventListener('storage', e => {
+  if (e.key !== LS || !e.newValue) return;
+  S = load(); if (!/^(lesson|run|world)$/.test(R().name) && !(R().name === 'alf' && R().arg[0] === 'l')) draw();
+});
+window.addEventListener('load', () => { if (loadBroken) toast('دادهٔ قبلی خوانده نشد؛ یک نسخهٔ پشتیبان از آن نگه داشته شد'); });
 const P = () => demo ? demo.p : S.profiles[S.active];
 function newProfile(name, av) {
   const id = uid();
@@ -709,7 +727,7 @@ let wordMan = null, wordManP = null, wordIdx = null;
 function loadWordMan() {
   if (wordManP) return wordManP;
   if (window.HIFZ_WORDS) return wordManP = Promise.resolve(wordMan = window.HIFZ_WORDS);
-  return wordManP = fetch('audio/words.json').then(r => r.ok ? r.json() : null).then(j => wordMan = j).catch(() => null);
+  return wordManP = fetch('audio/words.json').then(r => r.ok ? r.json() : null).then(j => wordMan = j).catch(() => (wordManP = null));
 }
 const wUrl = (s, a, i) => `audio/words/${s}_${a}_${i}.mp3`;
 function buildWordIdx() {                              // متن کلمه (با حرکت، و بدون حرکت) ← نشانی فایل صدا
@@ -732,8 +750,9 @@ let timingsP = null;
 function loadTimings() {                               // یک بار بارگیری؛ همهٔ درخواست‌های هم‌زمان منتظر همان نتیجه می‌مانند (قبلاً درخواست دوم null می‌گرفت)
   if (timingsP) return timingsP;
   if (window.HIFZ_TIMINGS) return timingsP = Promise.resolve(timings = window.HIFZ_TIMINGS);   // از audio/timings.js (روی file:// هم کار می‌کند)
-  return timingsP = fetch('audio/timings.json').then(r => r.ok ? r.json() : null).then(j => timings = j).catch(() => null);
+  return timingsP = fetch('audio/timings.json').then(r => r.ok ? r.json() : null).then(j => timings = j).catch(() => (timingsP = null));
 }
+window.addEventListener('online', () => { audioMode = {}; });   // قطعی لحظه‌ای نباید صدا را تا بارگذاری بعد خاموش کند
 let urlGen = 0;
 function playUrl(url, start, stop, tok) {
   return new Promise(res => {
@@ -1349,7 +1368,7 @@ async function hear(s, a) {
 
 /* ============ والدین ============ */
 const normDigits = t => String(t).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
-const mathQ = hard => { const a = hard ? 17 + (Math.random() * 12 | 0) : 12 + (Math.random() * 8 | 0), b = hard ? 13 + (Math.random() * 9 | 0) : 3 + (Math.random() * 7 | 0); return { a, b, r: a * b }; };
+const mathQ = hard => { const a = hard ? 17 + (Math.random() * 12 | 0) : 12 + (Math.random() * 8 | 0), b = hard ? 13 + (Math.random() * 9 | 0) : 3 + (Math.random() * 7 | 0); return { a, b, r: a * b, hard: !!hard }; };
 VIEW.parents = () => {
   if (Date.now() < unlockUntil) return parentsMain();
   if (S.set.pin && !gateQ) return `<div class="stack" style="padding-top:20px"><div style="text-align:center"><div class="big-emoji">🔒</div><h1>بخش والدین</h1><p class="muted">رمز چهار رقمی را وارد کن.</p></div>
@@ -3038,6 +3057,9 @@ const g3Proj = (x, y, z) => { const vp = G3.vp, o = [0, 1, 2, 3].map(i => vp[i] 
 function g3Labels() {                                       // شمارهٔ آیه روی گیاه‌ها و نام سوره‌ها
   const c = G3.ov, ctx = c.getContext('2d'), dpr = G3.dpr || 1, W = G3.W, H = G3.H; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
   const ff = getComputedStyle(document.body).fontFamily, pxu = (H / 2) / Math.tan(.425), sp = G3_SP * pxu;
+  if (!ctx.roundRect) ctx.roundRect = function (x, y, w, h, r) {   // مرورگرهای قدیمی
+    r = Math.min(+r || 0, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+  };
   const pill = (txt, x, y, bg, fg, fs, bd) => { ctx.font = `800 ${fs}px ${ff}`; const w = ctx.measureText(txt).width + fs * .9, h = fs * 1.5; ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill(); if (bd) { ctx.strokeStyle = bd; ctx.lineWidth = 1.5; ctx.stroke(); } ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x, y + 1); };
   G3.plots.forEach(q => {
     const pr = g3Proj(q.x, 3.2, q.z - q.hd - 1.4); if (!pr || pr.x < -120 || pr.x > W + 120 || pr.y < -30 || pr.y > H + 30) return;
@@ -3343,7 +3365,7 @@ function dlUI(busy, msg, pct) {
 async function dlAudio() {
   dlUI(true, 'در حال یافتن فایل‌های صوتی…', 0);
   const urls = await findAudio();
-  if (!urls.length) { dlUI(true, 'فایل صوتی روی این سایت پیدا نشد. آن‌ها را در پوشهٔ audio بگذارید (راهنما در README).', 0); return 0; }
+  if (!urls.length) return null;                       // صدایی روی سایت نیست (یا اینترنت قطع است)
   const cache = await caches.open(CACHE_AU), todo = []; for (const u of urls) if (!(await cache.match(u))) todo.push(u);
   let fail = 0;
   await runPool(todo, 4, async u => { if (dl.cancel) return; try { const r = await fetch(u); if (r.ok) await cache.put(u, r); else fail++; } catch (e) { fail++; } },
@@ -3367,12 +3389,12 @@ async function dlImages() {
 async function dlRun(what) {
   if (dl.busy) return;
   if (!('caches' in window)) { toast('ذخیرهٔ آفلاین فقط وقتی کار می‌کند که برنامه از آدرس اینترنتی (https) باز شود'); return; }
-  dl.busy = true; dl.cancel = false; let fail = 0;
+  dl.busy = true; dl.cancel = false; let fail = 0, noAudio = false;
   try {
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
-    if (what !== 'img') fail += (await dlAudio()) || 0;
+    if (what !== 'img') { const r = await dlAudio(); if (r === null) noAudio = true; else fail += r; }
     if (what !== 'audio' && !dl.cancel) fail += await dlImages();
-    dlUI(false, dl.cancel ? 'متوقف شد. هر چه دانلود شده بود نگه داشته شد.' : fail ? `${fa(fail)} فایل دانلود نشد. اینترنت را بررسی و دوباره امتحان کنید.` : 'تمام شد. این فایل‌ها بدون اینترنت هم کار می‌کنند.', 100);
+    dlUI(false, dl.cancel ? 'متوقف شد. هر چه دانلود شده بود نگه داشته شد.' : noAudio ? 'فایل صوتی پیدا نشد، پس صدا بدون اینترنت کار نمی‌کند. اینترنت یا پوشهٔ audio را بررسی کنید.' : fail ? `${fa(fail)} فایل دانلود نشد. اینترنت را بررسی و دوباره امتحان کنید.` : 'تمام شد. این فایل‌ها بدون اینترنت هم کار می‌کنند.', 100);
   } catch (e) { dlUI(false, 'در دانلود خطا پیش آمد. اینترنت را بررسی کنید.'); }
   dl.busy = false; dlUI(false); dlScan();
 }
@@ -3739,7 +3761,7 @@ const A = {
   bubTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.u[i]);
     const g3 = !!document.getElementById('b3c');
-    if (i === st.next) {
+    if (st.u[i] === st.u[st.next] && !st.got.includes(i)) {          // کلمهٔ تکراری: هر کدام را زد درست است
       st.got.push(i); st.next++;
       if (g3 && st.next < st.u.length) {                            // بدون بازکشیدن صفحه: حباب جلوی چشم می‌ترکد
         bubPop(i); chime(); el.style.pointerEvents = 'none'; const bt = document.querySelector('.built'); if (bt) bt.innerHTML = st.got.map(k => esc(st.u[k])).join(' ');
@@ -3754,7 +3776,7 @@ const A = {
   },
   seqTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i;
-    if (i === st.picked.length) { st.picked.push(i); chime(); draw(); }
+    if (!st.picked.includes(i) && ayText(c.it.set[i]) === ayText(c.it.set[st.picked.length])) { st.picked.push(i); chime(); draw(); }
     else { hurt(c); chime('bad'); el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); }
   },
   lpPlay: async () => { const c = sess.cur, st = c.st, it = c.it; st.played = true; const r = await playAyah(it.s, it.a); if (same(c) && r === 'fail') { st.noAudio = true; } if (same(c)) draw(); },
@@ -3822,7 +3844,7 @@ const A = {
   },
 
   /* والدین */
-  mathGo: () => { const v = normDigits($('#ans').value); if (gateQ && v === String(gateQ.r)) unlock(); else { toast('جواب درست نبود. دوباره امتحان کن'); gateQ = mathQ(false); draw(); } },
+  mathGo: () => { const v = normDigits($('#ans').value); if (gateQ && v === String(gateQ.r)) unlock(); else { toast('جواب درست نبود. دوباره امتحان کن'); gateQ = mathQ(!!(gateQ && gateQ.hard)); draw(); } },
   pinGo: () => { if (normDigits($('#pin').value) === S.set.pin) unlock(); else { toast('رمز درست نبود'); $('#pin').value = ''; } },
   pinForgot: () => { gateQ = mathQ(true); draw(); },
   lockNow: () => { endDemo(true); unlockUntil = 0; gateQ = null; go(''); },
@@ -3838,7 +3860,7 @@ const A = {
     if (nm) p.name = nm; p.goal.newPerDay = +$('#enew').value; p.goal.revMax = +$('#erev').value; save(); closeModal(); draw(); toast('ذخیره شد');
   },
   useKid: el => { S.active = el.dataset.id; save(); closeModal(); draw(); toast('کودک فعال عوض شد'); },
-  resetKid: el => { const id = el.dataset.id; confirmBox('همهٔ پیشرفت این کودک پاک می‌شود. مطمئنی؟', 'پاک کن', () => { const p = S.profiles[id]; p.ay = {}; p.days = {}; p.stars = 0; p.streak = { cur: 0, best: 0, last: '' }; p.cur = PATH[0]; save(); draw(); }, true); },
+  resetKid: el => { const id = el.dataset.id; confirmBox('همهٔ پیشرفت این کودک پاک می‌شود. مطمئنی؟', 'پاک کن', () => { const p = S.profiles[id]; for (const k of ['wd', 'al', 'ale', 'rec', 'rn', 'rb']) delete p[k]; p.ay = {}; p.days = {}; p.stars = 0; p.streak = { cur: 0, best: 0, last: '' }; p.cur = PATH[0]; save(); draw(); }, true); },
   delKid: el => { const id = el.dataset.id; confirmBox('این کودک و پیشرفتش حذف می‌شود. مطمئنی؟', 'حذف کن', () => { delete S.profiles[id]; if (S.active === id) S.active = Object.keys(S.profiles)[0] || null; save(); draw(); }, true); },
   snd: () => { S.set.sound = !S.set.sound; save(); draw(); },
   img: () => { S.set.img = !S.set.img; save(); draw(); },
@@ -3906,7 +3928,7 @@ const ALE_WORDS = {   // ch: واژه ؛ bare: بدون علامت درس ؛ alt
   'w-min': { ch: 'مِنْ', bare: 'مِن', alt: 'mim-i', g: 's' }, 'w-lam': { ch: 'لَمْ', bare: 'لَم', alt: 'lam-a', g: 's' }, 'w-hal': { ch: 'هَلْ', bare: 'هَل', alt: 'ha_soft-a', g: 's' },
   'w-bal': { ch: 'بَلْ', bare: 'بَل', alt: 'ba-a', g: 's' }, 'w-qad': { ch: 'قَدْ', bare: 'قَد', alt: 'qaf-a', g: 's' }, 'w-an': { ch: 'عَنْ', bare: 'عَن', alt: 'ayn-a', g: 's' },
   'w-lan': { ch: 'لَنْ', bare: 'لَن', alt: 'lam-a', g: 's' }, 'w-lama': { ch: 'لَمَ', alt: 'lam-a', g: 's' }, 'w-hala': { ch: 'هَلَ', alt: 'ha_soft-a', g: 's' },
-  'w-fii': { ch: 'فِي', alt: 'fa-ii', g: 'f' }, laa: { ch: 'لا', alt: 'lam-aa', g: 'f' },
+  'w-fii': { ch: 'فِي', alt: 'fa-ii', same: 1, g: 'f' }, laa: { ch: 'لا', alt: 'lam-aa', same: 1, g: 'f' },
   'w-inn': { ch: 'إِنْ', alt: 'alif-i', g: 'd' }, 'w-inna': { ch: 'إِنَّ', bare: 'إِنَ', alt: 'alif-i', g: 'd' }, 'w-rabi': { ch: 'رَبِ', alt: 'ra-a', g: 'd' },
   'w-rabbi': { ch: 'رَبِّ', bare: 'رَبِ', alt: 'ra-a', g: 'd' }, 'w-thuma': { ch: 'ثُمَ', alt: 'tha-u', g: 'd' }, 'w-thumma': { ch: 'ثُمَّ', bare: 'ثُمَ', alt: 'tha-u', g: 'd' },
   'w-lamma': { ch: 'لَمَّا', bare: 'لَمَا', alt: 'lam-a', g: 'd' },
@@ -4162,6 +4184,7 @@ function aleSoundIds() {   // همهٔ شناسه‌های صدای لازم (ب
   return out;
 }
 
+const ALE_HAVE = new Set(["again", "alif", "alif-a", "alif-aa", "alif-an", "alif-i", "alif-ii", "alif-in", "alif-u", "alif-un", "alif-uu", "ayn", "ayn-a", "ayn-aa", "ayn-an", "ayn-i", "ayn-ii", "ayn-in", "ayn-u", "ayn-un", "ayn-uu", "ba", "ba-a", "ba-aa", "ba-an", "ba-i", "ba-ii", "ba-in", "ba-u", "ba-un", "ba-uu", "bell", "dad", "dad-a", "dad-aa", "dad-an", "dad-i", "dad-ii", "dad-in", "dad-u", "dad-un", "dad-uu", "dal", "dal-a", "dal-aa", "dal-an", "dal-i", "dal-ii", "dal-in", "dal-u", "dal-un", "dal-uu", "dam", "dhal", "dhal-a", "dhal-aa", "dhal-an", "dhal-i", "dhal-ii", "dhal-in", "dhal-u", "dhal-un", "dhal-uu", "fa", "fa-a", "fa-aa", "fa-an", "fa-i", "fa-ii", "fa-in", "fa-u", "fa-un", "fa-uu", "fat", "ghayn", "ghayn-a", "ghayn-aa", "ghayn-an", "ghayn-i", "ghayn-ii", "ghayn-in", "ghayn-u", "ghayn-un", "ghayn-uu", "good", "ha", "ha-a", "ha-aa", "ha-an", "ha-i", "ha-ii", "ha-in", "ha-u", "ha-un", "ha-uu", "ha_soft", "ha_soft-a", "ha_soft-aa", "ha_soft-an", "ha_soft-i", "ha_soft-ii", "ha_soft-in", "ha_soft-u", "ha_soft-un", "ha_soft-uu", "jim", "jim-a", "jim-aa", "jim-an", "jim-i", "jim-ii", "jim-in", "jim-u", "jim-un", "jim-uu", "kaf", "kaf-a", "kaf-aa", "kaf-an", "kaf-i", "kaf-ii", "kaf-in", "kaf-u", "kaf-un", "kaf-uu", "kas", "kha", "kha-a", "kha-aa", "kha-an", "kha-i", "kha-ii", "kha-in", "kha-u", "kha-un", "kha-uu", "lam", "lam-a", "lam-aa", "lam-an", "lam-i", "lam-ii", "lam-in", "lam-u", "lam-un", "lam-uu", "mim", "mim-a", "mim-aa", "mim-an", "mim-i", "mim-ii", "mim-in", "mim-u", "mim-un", "mim-uu", "nun", "nun-a", "nun-aa", "nun-an", "nun-i", "nun-ii", "nun-in", "nun-u", "nun-un", "nun-uu", "q-above", "q-below", "q-dam", "q-dot", "q-dotdown", "q-dotup", "q-which", "qaf", "qaf-a", "qaf-aa", "qaf-an", "qaf-i", "qaf-ii", "qaf-in", "qaf-u", "qaf-un", "qaf-uu", "ra", "ra-a", "ra-aa", "ra-an", "ra-i", "ra-ii", "ra-in", "ra-u", "ra-un", "ra-uu", "sad", "sad-a", "sad-aa", "sad-an", "sad-i", "sad-ii", "sad-in", "sad-u", "sad-un", "sad-uu", "shin", "shin-a", "shin-aa", "shin-an", "shin-i", "shin-ii", "shin-in", "shin-u", "shin-un", "shin-uu", "sin", "sin-a", "sin-aa", "sin-an", "sin-i", "sin-ii", "sin-in", "sin-u", "sin-un", "sin-uu", "ta", "ta-a", "ta-aa", "ta-an", "ta-i", "ta-ii", "ta-in", "ta-u", "ta-un", "ta-uu", "ta_heavy", "ta_heavy-a", "ta_heavy-aa", "ta_heavy-an", "ta_heavy-i", "ta_heavy-ii", "ta_heavy-in", "ta_heavy-u", "ta_heavy-un", "ta_heavy-uu", "tha", "tha-a", "tha-aa", "tha-an", "tha-i", "tha-ii", "tha-in", "tha-u", "tha-un", "tha-uu", "waw", "waw-a", "waw-aa", "waw-an", "waw-i", "waw-ii", "waw-in", "waw-u", "waw-un", "waw-uu", "welcome", "ya", "ya-a", "ya-aa", "ya-an", "ya-i", "ya-ii", "ya-in", "ya-u", "ya-un", "ya-uu", "za", "za-a", "za-aa", "za-an", "za-i", "za-ii", "za-in", "za-u", "za-un", "za-uu", "zay", "zay-a", "zay-aa", "zay-an", "zay-i", "zay-ii", "zay-in", "zay-u", "zay-un", "zay-uu"]);
 /* ===== موتور درس الفبا =====
    هر درس: مرور ← مطلب جدید ← تثبیت ← تمرینات ← پایان (کاشت در باغچه).
    صدا: audio/alef/<شناسه>.mp3 ؛ اگر فایل نبود، فقط یک زنگ ملایم (جای‌نگهدار) پخش می‌شود. صدای مصنوعی تولید نمی‌شود. */
@@ -4185,7 +4208,28 @@ function aleChime(f = 660) {
 }
 function aleAlt(id) {
   if (ALE_SIGN[id]) return 'mim-' + ALE_SIGN[id]; if (id.includes('~')) return id.split('~')[0];
-  const w = ALE_WORDS[id]; return w ? w.alt : null;
+  const w = ALE_WORDS[id]; return w && w.same ? w.alt : null;   // جایگزین فقط وقتی همان تلفظ است
+}
+/* ALE_HAVE را build.py از روی فایل‌های audio/alef می‌سازد. سؤالی که صدایش ضبط نشده پرسیده نمی‌شود. */
+const aleHas = id => {
+  if (!id || ALE_SHAPES[id]) return true;
+  id = String(id).split('~')[0]; id = ALE_ALIAS[id] || id;
+  return ALE_HAVE.has(id) || !!(ALE_WORDS[id] && ALE_WORDS[id].same && ALE_HAVE.has(ALE_WORDS[id].alt));
+};
+const aleAskable = q => q.k === 'q' ? aleHas(q.snd) : q.k === 'see' ? q.opts.every(aleHas) && (!q.pre || aleHas(q.pre)) : aleHas(q.say || q.target);
+function aleUsable(a) {   // فعالیت بدون موارد بی‌صدا؛ اگر چیزی نماند null
+  const some = (k, v) => v.length ? Object.assign({}, a, { [k]: v }) : null;
+  if (a.k === 'pick' || a.k === 'sort') return some('items', a.items.filter(aleHas));
+  if (a.k === 'memory') { const v = a.items.filter(aleHas); return v.length > 1 ? some('items', v) : null; }
+  if (a.k === 'say') return some('ids', a.ids.filter(aleHas));
+  if (a.k === 'rhythm') return some('seq', a.seq.filter(aleHas));
+  if (a.k === 'listen') return some('pairs', a.pairs.filter(p => p.every(aleHas)));
+  if (a.k === 'show') return a.frames.every(aleHas) ? a : null;
+  if (a.k === 'mark') {
+    if (a.words) return a.signs.every(aleHas) || a.words.every(aleHas) ? some('words', a.words.filter(aleHas)) : null;
+    return some('signs', a.signs.filter(sg => ALE_ITEMS[sg].ns ? a.letters.every(l => aleHas(l + '-' + ALE_SIGN[sg])) : aleHas(sg)));
+  }
+  return a;
 }
 function aleSnd(id, alt) {   // اگر صدای id نبود و alt داشتیم (یا id نام علامت/واژه/شکل بود)، صدای جایگزین پخش می‌شود
   if (!id) return Promise.resolve('none');
@@ -4255,9 +4299,11 @@ VIEW.alf_after = arg => { if (arg[0] === 'l') aleAfter(); };
 /* ----- راه‌اندازی درس ----- */
 function aleBegin(id) {
   const L = ALE_LESSONS[id]; if (!L) return;
-  const steps = []; if (L.intro) steps.push('intro'); else if (L.review.length) steps.push('rev');
-  steps.push('new', 'chk'); L.activities.forEach(a => steps.push('act')); if (L.assess) steps.push('asm'); steps.push('end');
-  ALE = { weakSet: new Set(), id, L, steps, si: 0, qi: 0, first: 0, tried: false, bad: [], retried: false, weak: false, list: null, ai: 0, st: {}, tok: ++aleTok };
+  const weakRev = Object.entries(aleD().items).filter(([k, v]) => v.w && k !== L.new && ALE_ITEMS[k] && ALE_ITEMS[k].t !== 'concept' && aleHas(k)).map(([k]) => k).slice(0, 2);
+  const acts = L.activities.map(aleUsable).filter(Boolean);
+  const steps = []; if (L.intro) steps.push('intro'); else if (L.review.length || weakRev.length) steps.push('rev');
+  steps.push('new', 'chk'); acts.forEach(a => steps.push('act')); if (L.assess) steps.push('asm'); steps.push('end');
+  ALE = { weakSet: new Set(), weakRev, acts, id, L, steps, si: 0, qi: 0, first: 0, tried: false, bad: [], retried: false, weak: false, list: null, ai: 0, st: {}, tok: ++aleTok };
   aleEnter(); go('alf/l/' + id); draw();
 }
 function aleKnown() {   // آنچه کودک تا همین درس دیده است
@@ -4278,11 +4324,11 @@ function aleOthers(id, n = 1) {
 }
 function aleEnter() {
   const ph = ALE.steps[ALE.si]; ALE.qi = 0; ALE.first = 0; ALE.tried = false; ALE.bad = []; ALE.st = {}; ALE.list = null; ALE.sel = null;
-  if (ph === 'rev') ALE.list = ALE.L.review.slice(0, 4).map((r, i) => { const o = aleOthers(r)[0] || 'star'; return i % 2 ? { k: 'see', show: r, opts: [r, o] } : { k: 'hear', say: r, opts: [r, o] }; });
+  if (ph === 'rev') ALE.list = [...new Set([...ALE.weakRev, ...ALE.L.review])].slice(0, 4).map((r, i) => { const o = aleOthers(r)[0] || 'star'; return i % 2 ? { k: 'see', show: r, opts: [r, o] } : { k: 'hear', say: r, opts: [r, o] }; });
   if (ph === 'chk') ALE.list = ALE.retried ? shuffle(ALE.L.checks) : ALE.L.checks;
   if (ph === 'asm') ALE.list = ALE.L.assess.map(r => ({ k: 'hear', say: r, opts: [r, ...aleOthers(r)] }));
   if (ph === 'act') {
-    const a = ALE.act = ALE.L.activities[ALE.steps.slice(0, ALE.si).filter(x => x === 'act').length]; ALE.tr = 0; ALE.found = 0; ALE.st.i = 0;
+    const a = ALE.act = ALE.acts[ALE.steps.slice(0, ALE.si).filter(x => x === 'act').length]; ALE.tr = 0; ALE.found = 0; ALE.st.i = 0;
     if (a.k === 'pick') ALE.list = Array.from({ length: a.rounds }, (x, i) => { const r = a.items[i % a.items.length]; return { k: 'hear', say: r, opts: [r, ...shuffle(a.items.filter(z => z !== r)).slice(0, 2)] }; }).sort(() => Math.random() - .5);
     if (a.k === 'teacher') ALE.list = [{ k: 'see', show: a.item, opts: [a.item, a.said], pre: a.said }];
     if (a.k === 'memory') ALE.st.cards = shuffle([...a.items.map(i => ({ id: i, t: 'c' })), ...a.items.map(i => ({ id: i, t: 's' }))]), ALE.st.open = [];
@@ -4290,6 +4336,10 @@ function aleEnter() {
     if (a.k === 'show') ALE.st.done = 0;
     if (a.k === 'sort') ALE.st.items = shuffle(a.items);
     if (a.k === 'dots') ALE.st.placed = [], ALE.st.miss = 0;
+  }
+  if (ph === 'rev' || ph === 'chk' || ph === 'asm') {
+    ALE.list = ALE.list.filter(aleAskable);
+    if (!ALE.list.length && ALE.si < ALE.steps.length - 1) { ALE.si++; aleEnter(); return; }
   }
   ALE.auto = ph;
 }
@@ -4393,12 +4443,13 @@ const ALE_ACT = {
   aleAns: el => {
     const q = ALE.list[ALE.qi], v = el.dataset.v, right = q.k === 'hear' ? q.say : q.k === 'see' ? q.show : q.k === 'q' ? q.right : q.target;
     if (v === right) {
+      if (!ALE.tried && ALE.steps[ALE.si] === 'rev') { const x = aleD().items[right]; if (x && x.w) { x.w = 0; save(); } }
       if (!ALE.tried) ALE.first++; else if (ALE.steps[ALE.si] === 'asm') ALE.weakSet.add(right); el.classList.add('ok'); aleChime(784); const my = ALE.tok;
       setTimeout(() => {
         if (!aleOk() || ALE.tok !== my) return; ALE.qi++; ALE.tried = false; ALE.bad = []; ALE.sel = null;
         if (ALE.qi < ALE.list.length) { ALE.auto = ALE.steps[ALE.si]; draw(); return; }
         const ph = ALE.steps[ALE.si];
-        if (ph === 'chk' && ALE.first < 2) { if (!ALE.retried) { ALE.retried = true; ALE.si--; aleEnter(); draw(); return; } ALE.weak = true; }
+        if (ph === 'chk' && ALE.first < Math.min(2, ALE.list.length)) { if (!ALE.retried) { ALE.retried = true; ALE.si--; aleEnter(); draw(); return; } ALE.weak = true; }
         aleNext();
       }, 700);
     } else { if (ALE.steps[ALE.si] === 'asm') ALE.weakSet.add(right); ALE.tried = true; ALE.bad.push(v); ALE.sel = null; el.classList.add('no'); setTimeout(() => aleSnd('again'), 150); setTimeout(() => aleOk() && draw(), 450); }

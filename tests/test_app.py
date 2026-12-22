@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""تست‌های باغ حفظ.  اجرا:  pip install playwright && playwright install chromium && python3 tests/test_app.py"""
+import contextlib, functools, http.server, pathlib, shutil, subprocess, sys, tempfile, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+APP = ['index.html', 'sw.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'fonts']
+
+
+def check(name, ok):
+    print(('✔ ' if ok else '✘ ') + name)
+    if not ok:
+        check.failed += 1
+check.failed = 0
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+@contextlib.contextmanager
+def serve(folder):
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(folder)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield f'http://127.0.0.1:{srv.server_port}/'
+    finally:
+        srv.shutdown()
+
+
+def built_is_current():
+    before = [(ROOT / f).read_bytes() for f in ('index.html', 'sw.js')]
+    subprocess.run([sys.executable, str(ROOT / 'tools/alef-src/build.py')], check=True, capture_output=True)
+    check('index.html و sw.js با سورس هم‌خوان‌اند', before == [(ROOT / f).read_bytes() for f in ('index.html', 'sw.js')])
+
+
+def app_tests(b, url):
+    ctx = b.new_context(service_workers='block'); pg = ctx.new_page(); errors = []
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.goto(url); pg.fill('#nm', 'آزمایش'); pg.click('[data-act=create]')
+    check('ساخت کودک', pg.evaluate('Object.keys(S.profiles).length') == 1)
+
+    bad = pg.evaluate('''() => { const bad = [];
+      for (const [id] of ALE_PLAN) {
+        aleBegin(id); let guard = 0;
+        while (ALE && ALE.steps[ALE.si] !== 'end' && guard++ < 30) {
+          const ph = ALE.steps[ALE.si];
+          if (ALE.list && (ph !== 'act' || ['pick', 'teacher'].includes(ALE.act.k)))
+            ALE.list.forEach(q => { if (!aleAskable(q)) bad.push(id + ' ' + JSON.stringify(q)); });
+          aleNext();
+        }
+        if (!ALE || ALE.steps[ALE.si] !== 'end') bad.push(id + ' به پایان نرسید');
+      }
+      ALE = null; go('alf'); return bad; }''')
+    check('هر ۴۰ درس الفبا بدون سؤالِ بی‌صدا به پایان می‌رسد ' + str(bad[:3]), not bad)
+    check('واژه‌ای که ضبط نشده، صدای هجا نمی‌گیرد', pg.evaluate("ALE_HAVE.has('w-lam') || aleAlt('w-lam') === null"))
+    check('حرف ضعیف در درس بعد مرور می‌شود', pg.evaluate(
+        "(() => { aleD().items.alif = {n:1,w:1}; aleBegin('1-4'); const r = ALE.list.some(q => (q.say || q.show) === 'alif'); ALE = null; go(''); return r; })()"))
+
+    pg.evaluate("go('parents')"); pg.evaluate("S.set.pin = '1234'; gateQ = null; draw()")
+    pg.click('[data-act=pinForgot]'); pg.fill('#ans', '1'); pg.click('[data-act=mathGo]')
+    check('جواب غلط سؤال سخت را آسان نمی‌کند', pg.evaluate('gateQ.hard && gateQ.a >= 17 && gateQ.b >= 13'))
+
+    pg.evaluate("(() => { const p = P(); p.wd = {b:[]}; p.ale = {done:{},items:{}}; p.rb = 9; A.resetKid({dataset:{id:p.id}}); })()")
+    pg.click('[data-act=doConfirm]')
+    check('پاک‌کردن پیشرفت همه‌چیز را پاک می‌کند', pg.evaluate("!['wd','al','ale','rec','rn','rb'].some(k => P()[k])"))
+
+    pg.evaluate("localStorage.setItem(LS, '{خراب')"); pg.reload()
+    check('دادهٔ خراب پیش از بازنویسی کنار گذاشته می‌شود', pg.evaluate(
+        "Object.keys(localStorage).some(k => k.startsWith(LS + '-broken-') && localStorage.getItem(k) === '{خراب')"))
+    check('بدون خطای جاوااسکریپت ' + str(errors[:3]), not errors)
+    ctx.close()
+
+
+def offline_test(b, folder, name):
+    with serve(folder) as url:
+        ctx = b.new_context(); pg = ctx.new_page(); pg.goto(url)
+        try:
+            pg.wait_for_function('navigator.serviceWorker.controller !== null', timeout=30000)
+            ctx.set_offline(True); pg.reload(); ok = pg.locator('#nm').count() == 1
+        except Exception:
+            ok = False
+        check(name, ok); ctx.close()
+
+
+def main():
+    built_is_current()
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        with serve(ROOT) as url:
+            app_tests(b, url)
+        with tempfile.TemporaryDirectory() as d:
+            for f in APP:
+                src = ROOT / f
+                (shutil.copytree if src.is_dir() else shutil.copy)(src, pathlib.Path(d) / f)
+            offline_test(b, d, 'نصب آفلاین حتی بدون پوشهٔ صدا')
+        offline_test(b, ROOT, 'نصب آفلاین نسخهٔ کامل')
+        b.close()
+    sys.exit(1 if check.failed else 0)
+
+
+if __name__ == '__main__':
+    main()
