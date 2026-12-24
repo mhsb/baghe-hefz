@@ -57,10 +57,10 @@ function draw() {
   if (P() && !hideNav) {
     const p = P();
     top.innerHTML = `<button class="who" data-act="go" data-to="who" aria-label="تغییر کودک"><span class="av">${p.av}</span>${esc(p.name)}</button>
-      <div class="stats"><span class="pill" title="ستاره‌ها">${IC.star}${fa(p.stars)}</span><span class="pill" title="روزهای پشت‌سرهم">${IC.sun}${fa(streakNow())}</span></div>`;
+      <div class="stats"><button class="pill" data-act="stat" data-k="stars" aria-label="ستاره‌ها">${IC.star}${fa(p.stars)}</button><button class="pill" data-act="stat" data-k="streak" aria-label="روزهای پشت‌سرهم">${IC.sun}${fa(streakNow())}</button><button class="pill par" data-act="go" data-to="parents" aria-label="بخش والدین">${IC.lock}</button></div>`;
     const cur = v === 'home' ? 'home' : (v === 'garden' || v === 's') ? 'garden' : v === 'games' ? 'games' : (v === 'parents' || v === 'downloads') ? 'parents' : v === 'alf' ? 'alf' : '';
     const tab = (id, ic, t) => `<button data-act="go" data-to="${id === 'home' ? '' : id}" ${cur === id ? 'aria-current="page"' : ''}>${IC[ic]}${t}</button>`;
-    nav.innerHTML = `<div class="in">${tab('home', 'home', 'امروز')}${tab('garden', 'garden', 'باغ من')}${tab('alf', 'alf', 'الفبا')}${tab('games', 'games', 'بازی‌ها')}${tab('parents', 'lock', 'والدین')}</div>`;
+    nav.innerHTML = `<div class="in">${tab('home', 'home', 'امروز')}${tab('garden', 'garden', 'باغ من')}${tab('alf', 'alf', 'الفبا')}${tab('games', 'games', 'بازی‌ها')}</div>`;
     nav.hidden = false; top.hidden = false;
   } else { top.innerHTML = ''; nav.innerHTML = ''; nav.hidden = true; top.hidden = true; }
   const vxg = v === 'lesson' && sess && sess.q[0] && sess.q[0].full ? sess.q[0].game : '';

@@ -333,7 +333,7 @@ const wdActBtn = () => {
   if (t.k === 'work') { const ok = wdChainWords().length > 0; b.hidden = b.hidden || !ok; b.textContent = '🧱 ساخت بلوک کلمه'; }
   else b.textContent = t.k === 'plaza' ? '🧱 میز آیه‌سازی: شروع سورهٔ تازه' : `🧱 میز سورهٔ ${byId[t.s].fa}`;
 };
-const wdInfo = () => { const e = $('#wdInfo'); if (e) { const n = wdData().b.length; e.textContent = n ? `🏛️ ${fa(n)} برج` : '🏛️ شهر حروف'; } };
+const wdInfo = () => { const e = $('#wdInfo'); if (e) { const n = wdData().b.length; e.textContent = `🏛️ ${fa(n)} برج`; e.hidden = !n; } };
 const wdTip = t => { const e = $('#wdTip'); if (!e) return; e.textContent = t || ''; e.hidden = !t; };
 
 /* ---------- معدن حروف (داخل کوه) ----------
@@ -683,10 +683,10 @@ VIEW.world_after = () => {
   const g = WD.gl, gl = g.gl; WD.tex = { block: wdTexCanvas(g, wdBlockTex(), true) }; WD.dyn = gl.createBuffer();
   const wc = document.createElement('canvas'); wc.width = wc.height = 2; wc.getContext('2d').fillStyle = '#fff'; wc.getContext('2d').fillRect(0, 0, 2, 2); WD.tex.white = wdTexCanvas(g, wc, false);
   gl.bindTexture(gl.TEXTURE_2D, WD.tex.block); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-  WD.ores = []; WD.loose = []; WD.atlas = null; WD.oreV = null; WD.treeHp = {}; wdBlocksLoad(); WD.blkV = null; WD.chain = []; WD.blocks = []; WD.swing = 0; WD.bag = false; WD.lex = null; WD.dyn2 = gl.createBuffer(); wdStatic(); WD.fontOK = false; wdOresInit(); wdBarRender(); WD.q = { t: 0, sig: '' }; wdQEval(true);
+  WD.ores = []; WD.loose = []; WD.atlas = null; WD.oreV = null; WD.treeHp = {}; wdBlocksLoad(); WD.blkV = null; WD.chain = []; WD.blocks = []; WD.swing = 0; WD.bag = false; WD.lex = null; WD.dyn2 = gl.createBuffer(); wdStatic(); WD.fontOK = false; wdOresInit(); wdBarRender(); WD.q = { t: 0, sig: '' }; const q0 = wdStage(wdQEval(true).q);
   (document.fonts && document.fonts.load ? document.fonts.load('30px "Scheherazade New"').catch(() => { }) : Promise.resolve()).then(() => { WD.fontOK = true; });
   if (!WD.loop) { WD.loop = true; WD.last = 0; requestAnimationFrame(wdFrame); }
-  if (!WD.tip) { WD.tip = 1; wdTip('چپ صفحه را بکش تا راه بروی، راست را بکش تا نگاه کنی. به معدن ⛏️ برو (🧭) و حرف بکن'); setTimeout(() => wdTip(''), 7000); }
+  if (!WD.tip && q0 >= 5) { WD.tip = 1; wdTip('چپ صفحه را بکش تا راه بروی، راست را بکش تا نگاه کنی. به معدن ⛏️ برو (🧭) و حرف بکن'); setTimeout(() => wdTip(''), 7000); }
   const st = $('#wdStage'), js = $('#wdJs');
   st.addEventListener('pointerdown', e => {
     if (e.target.closest('button,.wd-ov') || WD.tb) return; const r = st.getBoundingClientRect(), x = e.clientX - r.left;
@@ -806,12 +806,16 @@ function wdMapDraw(g, W, Z0, I) {                         // نشانه‌ها: 
 
 /* ============ مأموریت‌های آموزشی ============ */
 const wdQT = [
-  { t: 'معدن را پیدا کن', h: 'به فلش 🧭 نگاه کن و به سمت کوه برو؛ از ورودیِ سمت غربِ کوه وارد غار شو' },
+  { t: 'معدن را پیدا کن', h: 'چپ صفحه را بکش تا راه بروی و راست را بکش تا نگاه کنی. فلش ⬆ را دنبال کن تا به غارِ کوه برسی' },
   { t: '۱۹ حرف «بسم‌الله» را از معدن بکن', h: 'در غار با ⛏️ به سنگ‌های حرف‌دار بزن. حرف‌های بسم‌الله: ب س م ا ل ل ه ا ل ر ح م ن ا ل ر ح ی م' },
   { t: '۴ بلوک کلمهٔ «بسم‌الله» بساز', h: '۱) 🎒 را باز کن و حرف‌های هر کلمه را پشت‌سرهم بزن ۲) حروفِ چسبیده را هل بده تا میز کلمه‌سازی ۳) دکمهٔ «ساخت بلوک کلمه» را بزن و به بلوک نزدیک شو' },
   { t: 'بسم‌الله و طبقهٔ اول را بساز', h: '' },
   { t: 'سورهٔ ناس را کامل کن', h: 'برای هر آیه: حرف‌ها ← بلوک کلمه ← چیدن روی میز کنار برج' }
 ];
+function wdStage(q) {                                     // دکمه‌ها کم‌کم پیدا می‌شوند
+  const w = $('#wd'); if (w) { w.classList.toggle('s-new', q < 1); w.classList.toggle('s-mid', q < 3); }
+  return q;
+}
 const wdQBism = () => BISM.split(' ');
 function wdQState() {
   const L = wdL(), h = {}; Object.keys(L).forEach(k => h[k] = L[k]); const add = l => h[l] = (h[l] || 0) + 1, inv = wdInv();
@@ -841,11 +845,15 @@ function wdQTarget(q, st) {
 }
 function wdQTick(dt) {
   WD.qt = (WD.qt || 0) - dt; if (WD.qt > 0) return; WD.qt = .25;
-  const e = $('#wdQ'); if (!e) return; const { q, st } = wdQEval(false), w = $('#wd');
+  const e = $('#wdQ'); if (!e) return; const { q, st } = wdQEval(false), w = $('#wd'); wdStage(q);
   if (q >= 5 || WD.map || WD.tb || WD.cine) { e.hidden = true; if (w) w.classList.remove('hasq'); return; }
   const tot = byId[114].v.length, tg = wdQTarget(q, st), p = WD.pl; let prog = '', hint = wdQT[q].h;
-  if (!learned(114, 1)) { prog = ''; hint = 'اول در «باغ» آیهٔ اول سورهٔ ناس را حفظ کن تا بتوانی بسازی'; }
-  else if (q === 1) prog = `${fa(st.lh)} از ${fa(st.ln)} حرف`;
+  if (!learned(114, 1)) {                                  // تا آیه‌ای نداریم فقط یک پیام و یک دکمه
+    const h = `<div class="wd-qh"><b>🌱 اول یک آیه یاد بگیر</b><button class="wd-qs" data-act="wdQSkip" aria-label="رد کردن آموزش">✕</button></div><p>با آیهٔ اول سورهٔ ناس می‌توانی برج بسازی. بعدش برمی‌گردی همین‌جا.</p><button class="btn wd-qlearn" data-act="wdQLearn">برو آیه یاد بگیر</button>`;
+    e.hidden = false; if (w) w.classList.add('hasq'); if (WD.q.html !== h) { WD.q.html = h; e.innerHTML = h; }
+    return;
+  }
+  if (q === 1) prog = `${fa(st.lh)} از ${fa(st.ln)} حرف`;
   else if (q === 2) prog = `${fa(st.bh)} از ${fa(st.bn)} بلوک`;
   else if (q === 3) { prog = st.hasT ? 'بسم‌الله ✅ — آیهٔ ۱ ⬜' : 'بسم‌الله ⬜ — آیهٔ ۱ ⬜'; hint = st.hasT ? 'حالا همین‌طور آیهٔ اول سورهٔ ناس را بساز (حرف‌ها ← بلوک کلمه ← میز کنار برج)' : 'برو سر میزِ وسطِ میدان و بلوک‌های «بسم‌الله» را به ترتیب بچین'; }
   else if (q === 4) prog = `${fa(Math.max(0, st.n))} از ${fa(tot)} آیه`;
