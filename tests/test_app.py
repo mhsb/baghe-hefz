@@ -58,6 +58,16 @@ def app_tests(b, url):
     check('حرف ضعیف در درس بعد مرور می‌شود', pg.evaluate(
         "(() => { aleD().items.alif = {n:1,w:1}; aleBegin('1-4'); const r = ALE.list.some(q => (q.say || q.show) === 'alif'); ALE = null; go(''); return r; })()"))
 
+    pg.evaluate("go('')")
+    check('دو بازی اصلی در صفحهٔ امروز دیده می‌شوند', pg.locator('.big-game').count() == 2)
+    pg.click('.big-game.g-run')
+    check('کارت قفل راه بازشدن را نشان می‌دهد', pg.locator('[data-act=unlockGo]').count() == 1)
+    pg.click('[data-act=unlockGo]')
+    check('دکمهٔ «برویم بکاریم» درس ناس را شروع می‌کند', pg.evaluate("sess.q[0].s === 114 && sess.q[0].a === 1 && sess.locked.includes('run')"))
+    pg.evaluate("P().ay['114:1'] = {b:1, due:today()}")
+    check('پس از اولین آیه، جشن بازشدن نشان داده می‌شود', pg.evaluate("unlockedCard().includes('data-g=\"run\"')"))
+    pg.evaluate("delete P().ay['114:1']; sess = null; go('')")
+
     pg.evaluate("go('parents')"); pg.evaluate("S.set.pin = '1234'; gateQ = null; draw()")
     pg.click('[data-act=pinForgot]'); pg.fill('#ans', '1'); pg.click('[data-act=mathGo]')
     check('جواب غلط سؤال سخت را آسان نمی‌کند', pg.evaluate('gateQ.hard && gateQ.a >= 17 && gateQ.b >= 13'))

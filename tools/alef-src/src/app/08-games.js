@@ -200,20 +200,7 @@ function startGame(id) {
   const q = buildGame(id); if (!q.length) { toast(gameReason(id)); return; }
   sess = null; startSession(q);
 }
-VIEW.games = () => {
-  const nL = learnedList().length;
-  const cards = Object.entries(GAMES).map(([id, g]) => {
-    const ok = nL && buildGame(id).length > 0;
-    return `<button class="gcard" style="--gh:${g.hue}" data-act="gameStart" data-g="${id}" ${ok ? '' : 'disabled'}><span class="gem blk" style="--bt:var(--t-${g.bt})" aria-hidden="true">${g.emoji}</span><span class="gtx"><b>${g.name}</b><small>${ok ? g.desc + (recOf(id) ? ' · 🏆 رکورد: ' + fa(recOf(id)) + ' امتیاز' : '') : gameReason(id)}</small></span><span class="go" aria-hidden="true">‹</span></button>`;
-  }).join('');
-  return `<div class="stack"><h1>بازی‌ها</h1>
-    <p class="muted" style="margin:0">با آیه‌هایی که کاشته‌ای، در دنیای بلوکی بازی کن. هر دور ۳ قلب داری؛ با سه اشتباه از اول شروع می‌کنی. امتیازت ثبت می‌شود و رکوردت می‌ماند 🏆</p>
-    ${nL ? '' : '<div class="card"><b>🌱 اول چند آیه بکار</b><p class="muted" style="margin:6px 0 0">بعد از کاشتن آیه‌ها، بازی‌ها باز می‌شوند.</p></div>'}
-    <div>${cards}</div>
-    ${runCard()}${worldCard()}</div>`;
-};
-
-const runCard = () => { const ok = runPlan().length > 0; return `<button class="gcard runner" data-act="runOpen" ${ok ? '' : 'disabled'}><span class="gem" aria-hidden="true">🏃</span><span class="gtx"><b>دونده</b><small>${ok ? 'از ناس شروع کن و آیهٔ درستِ بعدی را انتخاب کن؛ آیهٔ غلط آتش است! هر چه سوره‌های بیشتر، امتیاز بیشتر' : 'اول آیهٔ اول سورهٔ ناس را بکار'}</small></span><span class="go" aria-hidden="true">‹</span></button>`; };
-
-const worldCard = () => `<button class="gcard world" data-act="wdOpen"><span class="gem" aria-hidden="true">🧱</span><span class="gtx"><b>شهر حروف</b><small>آیه‌هایت را کلمه‌به‌کلمه بچین و برج بساز؛ هر آیه یک طبقه!</small></span><span class="go" aria-hidden="true">‹</span></button>`;
-
+VIEW.games = () => `<div class="stack"><h1>بازی‌ها</h1>
+    ${bigGames()}
+    <h2 class="sec">تمرین‌های کوتاه</h2>
+    <div class="mini-games">${Object.keys(GAMES).map(smallCard).join('')}</div></div>`;

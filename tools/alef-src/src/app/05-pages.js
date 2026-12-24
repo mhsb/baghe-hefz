@@ -135,10 +135,11 @@ VIEW.home = () => {
       <div class="stack" style="margin-top:10px">${pl.nn ? '<button class="btn" data-act="start" data-mode="new">یک آیهٔ دیگر بکارم</button>' : ''}<button class="btn ghost" data-act="go" data-to="garden">دیدن باغ</button></div>`;
   }
   return `<div class="stack"><div class="mas-hello">${mascot('mini hello')}<h1>سلام ${esc(p.name)}!</h1></div>
+    <div class="card">${body}</div>
+    ${bigGames()}
     <section class="scene" aria-label="باغ سورهٔ ${esc(s.fa)}"><i class="sun"></i><i class="cloud"></i><i class="hill"></i>
       <div class="head">سورهٔ ${s.fa}<small>${fa(st.l)} از ${fa(n)} آیه کاشته شده</small></div>
       ${wildGarden(p.cur)}</section>
-    <div class="card">${body}</div>
     ${deferredPrompt ? '<button class="btn ghost" data-act="install">نصب برنامه روی دستگاه</button>' : ''}</div>`;
 };
 

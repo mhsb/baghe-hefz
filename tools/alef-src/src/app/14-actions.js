@@ -131,6 +131,9 @@ const A = {
     draw();
   },
   gameStart: el => startGame(el.dataset.g),
+  lockedGame: el => openLocked(el.dataset.g),
+  unlockGo: el => { closeModal(); if (el.dataset.g === 'run') startLearnFrom(114, 1); else startMode('new'); },
+  playNow: el => { const g = el.dataset.g; stopAudio(); sess = null; if (g === 'run') A.runOpen(); else if (g === 'world') A.wdOpen(); else startGame(g); },
   gameLearn: () => { stopAudio(); sess = null; startMode('new'); },
   gameAgain: () => { const g = sess.q[0].game; sess = null; startGame(g); },
   sideGame: el => {

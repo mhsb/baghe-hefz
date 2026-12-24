@@ -6,7 +6,7 @@ function orderedUnlearned(from) {
 }
 function startSession(queue) {
   if (!queue.length) { toast('فعلاً چیزی برای تمرین نیست'); return; }
-  sess = { q: queue, i: 0, stars: 0, newN: [], rev: 0, good: 0, surahDone: null, gs: 0, bs: 0, gstar: 0, newRec: false, hp: 3, score: 0, over: false, weak: new Set(), bonus: 0, rec0: queue[0].game && queue[0].full ? recOf(queue[0].game) : 0 };
+  sess = { q: queue, i: 0, stars: 0, newN: [], rev: 0, good: 0, surahDone: null, gs: 0, bs: 0, gstar: 0, newRec: false, hp: 3, score: 0, over: false, weak: new Set(), bonus: 0, rec0: queue[0].game && queue[0].full ? recOf(queue[0].game) : 0, locked: queue[0].game ? [] : lockedGames() };
   beginItem(); go('lesson');
 }
 function startMode(mode) {
@@ -194,7 +194,7 @@ function lessonEnd() {
   if (g) return `<div class="card empty" style="margin-top:24px"><div class="big-emoji">${GAMES[g].emoji}</div><h1>آفرین ${esc(p.name)}!</h1>
     <div class="stat-grid" style="margin:14px 0"><div><b>${fa(sess.stars)}</b><span>ستارهٔ بازی</span></div><div><b>${fa(sess.q.length)}</b><span>دور بازی</span></div></div>
     <div class="stack" style="margin-top:12px"><button class="btn gold" data-act="gameAgain">یک بار دیگر 🔁</button><button class="btn" data-act="endSess" data-to="games">بازی‌های دیگر</button><button class="btn ghost" data-act="endSess" data-to="">صفحهٔ اصلی</button></div></div>`;
-  return `<div class="card empty" style="margin-top:24px"><div class="big-emoji">🌟</div><h1>آفرین ${esc(p.name)}!</h1>
+  return `<div class="card empty" style="margin-top:24px"><div class="big-emoji">🌟</div><h1>آفرین ${esc(p.name)}!</h1>${unlockedCard()}
     <div class="stat-grid" style="margin:14px 0"><div><b>${fa(sess.stars)}</b><span>ستارهٔ تازه</span></div><div><b>${fa(sess.newN.length)}</b><span>آیهٔ کاشته‌شده</span></div><div><b>${fa(sess.rev)}</b><span>آیهٔ مرورشده</span></div></div>
     ${rec.star ? '<p><b>🌟 ستارهٔ امروز را گرفتی!</b></p>' : ''}
     ${streakNow() > 1 ? `<p class="muted">☀️ ${fa(streakNow())} روز پشت‌سرهم باغت را آب داده‌ای</p>` : ''}
