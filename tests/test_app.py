@@ -108,8 +108,8 @@ def app_tests(b, url):
 
     pg.evaluate("go('')")
     pg.click('.sea-card')
-    pg.wait_for_selector('.toast')
-    check('دریای معنا تا منتشر نشده «به‌زودی» می‌گوید', 'به‌زودی' in pg.locator('.toast').last.inner_text() and pg.locator('.sea-card').count() == 1)
+    pg.wait_for_selector('.toast:has-text("به‌زودی")')
+    check('دریای معنا تا منتشر نشده «به‌زودی» می‌گوید', pg.locator('.sea-card').count() == 1)
 
     pg.evaluate("go('parents')"); pg.evaluate("S.set.pin = '1234'; gateQ = null; draw()")
     pg.click('[data-act=pinForgot]'); pg.fill('#ans', '1'); pg.click('[data-act=mathGo]')
