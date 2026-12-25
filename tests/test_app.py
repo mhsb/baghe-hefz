@@ -84,6 +84,23 @@ def app_tests(b, url):
     pg.evaluate("sess = null; go('')")
     pg.wait_for_selector('.big-game')
 
+    check('کوه‌ها بیرون از دنیای قدیم و داخل مرز تازه‌اند', pg.evaluate("W_MTS.every(m => Math.max(Math.abs(m.x), Math.abs(m.z)) - m.r > 76 && Math.max(Math.abs(m.x), Math.abs(m.z)) + m.r < W_LIM)"))
+    check('همهٔ سوره‌ها برای برج جا دارند', pg.evaluate("(()=>{const d=wdData(), old=d.b; d.b=[]; const ok=PATH.every(s=>{const q=wdSpot(s); if(q) d.b.push({s,x:q.x,y:q.y,n:0}); return !!q}); d.b=old; return ok})()"))
+    pg.evaluate("wdData().q = 5; go('world')")
+    pg.wait_for_function("WD.mtV.length === W_MTS.length")
+    r = pg.evaluate("""(()=>{const m=W_MTS[0], x=m.x+m.r-1, z=m.z; wdData().dug=[]; wdDig(x+1,0,z); wdData().dug=[]; WD.dug=new Set([(x+1)+',0,'+z]); const before=wdRockAt(x,0,z)&&wdRockAt(x,1,z); const n=wdLsum();
+      WD.pl.h=0; const wall=wdBlocked(x,z); wdDig(x,0,z); wdDig(x,1,z);
+      return {before, got:wdLsum()-n, wall, open:!wdBlocked(x,z), behind:wdRockAt(x-1,0,z)&&wdRockAt(x-1,1,z), saved:wdData().dug.length,
+        kept:cleanWd(wdData()).dug.length, far:cleanWd({b:[{s:114,x:120,y:-90,n:1}]}).b.length}})()""")
+    check('کندن کوه: حرف می‌دهد، جایش خالی می‌ماند و پشتش سنگ است', r['before'] and r['got'] == 2 and r['wall'] and r['open'] and r['behind'] and r['saved'] == 2)
+    check('تونل و برج دور در پشتیبان می‌مانند', r['kept'] == 2 and r['far'] == 1)
+    pg.wait_for_selector('[data-act=wdQSkipMt]')
+    pg.evaluate("WD.pl.x = W_MTS[1].x; WD.pl.z = W_MTS[1].z + W_MTS[1].r + 2")
+    pg.wait_for_function("(wdData().mt || []).includes(1)")
+    check('نزدیک‌شدن به کوه مأموریت را تمام می‌کند', True)
+    pg.evaluate("go('')")
+    pg.wait_for_selector('.big-game')
+
     pg.evaluate("go('parents')"); pg.evaluate("S.set.pin = '1234'; gateQ = null; draw()")
     pg.click('[data-act=pinForgot]'); pg.fill('#ans', '1'); pg.click('[data-act=mathGo]')
     check('جواب غلط سؤال سخت را آسان نمی‌کند', pg.evaluate('gateQ.hard && gateQ.a >= 17 && gateQ.b >= 13'))

@@ -12,13 +12,16 @@ function cleanWd(w) {
   const out = { b: [], inv: {}, L: {}, M: {}, bl: [], tr: [], q: 0 }; if (!w) return out;
   out.q = Math.max(0, Math.min(5, Math.round(+w.q) || 0));
   if (w.M && typeof w.M === 'object') for (const k of [1, 2, 3, 4]) { const c = Math.min(999, Math.round(+w.M[k]) || 0); if (c > 0) out.M[k] = c; }
-  if (Array.isArray(w.bl)) for (const q of w.bl.slice(0, 3000)) { if (!Array.isArray(q)) continue; const x = Math.round(+q[0]), y = Math.round(+q[1]), z = Math.round(+q[2]), ty = Math.round(+q[3]); if (Math.abs(x) <= 76 && Math.abs(z) <= 76 && y >= 0 && y <= 40 && ty >= 1 && ty <= 4) out.bl.push([x, y, z, ty]); }
+  if (Array.isArray(w.bl)) for (const q of w.bl.slice(0, 3000)) { if (!Array.isArray(q)) continue; const x = Math.round(+q[0]), y = Math.round(+q[1]), z = Math.round(+q[2]), ty = Math.round(+q[3]); if (Math.abs(x) <= W_LIM && Math.abs(z) <= W_LIM && y >= 0 && y <= 40 && ty >= 1 && ty <= 4) out.bl.push([x, y, z, ty]); }
   if (Array.isArray(w.tr)) out.tr = w.tr.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)).slice(0, 600);
+  if (Array.isArray(w.dug)) out.dug = w.dug.filter(k => typeof k === 'string' && /^-?\d{1,3},\d{1,2},-?\d{1,3}$/.test(k)).slice(0, 9000);
+  if (Array.isArray(w.mt)) out.mt = [...new Set(w.mt.filter(k => Number.isInteger(k) && W_MTS[k]))];
+  if (w.mtSkip) out.mtSkip = true;
   if (w.L && typeof w.L === 'object') for (const k in w.L) { const c = Math.min(99, Math.round(+w.L[k]) || 0); const b = wdLet(k)[0]; if (c > 0 && b) out.L[b] = Math.min(99, (out.L[b] || 0) + c); }
   if (w.inv && typeof w.inv === 'object') for (const k in w.inv) { const c = Math.min(99, Math.round(+w.inv[k]) || 0); if (c > 0 && k.length <= 40) out.inv[k] = c; }
   if (!Array.isArray(w.b)) return out;
   for (const b of w.b) { const s = +b.s; if (!byId[s] || out.b.some(x => x.s === s)) continue; const x = Math.round(+b.x), y = Math.round(+b.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 90 || Math.abs(y) > 90) continue; out.b.push({ s, x, y, n: Math.max(0, Math.min(byId[s].v.length, Math.round(+b.n) || 0)) }); }
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > W_LIM || Math.abs(y) > W_LIM) continue; out.b.push({ s, x, y, n: Math.max(0, Math.min(byId[s].v.length, Math.round(+b.n) || 0)) }); }
   return out;
 }
 const cleanRec = r => { const o = {}; for (const k in (r || {})) if (GAMES[k]) o[k] = { s: Math.max(0, Math.min(9999999, Math.floor(+(r[k] || {}).s || 0))) }; return o; };
@@ -177,6 +180,7 @@ const A = {
   g3Fly: el => g3Fly(+el.dataset.s),
   g3Cam: el => { const k = el.dataset.k; if (k === 'in') G3.D *= .75; else if (k === 'out') G3.D *= 1.33; else if (k === 'l') G3.yaw += .5; else if (k === 'r') G3.yaw -= .5; else if (k === 'tilt') G3.pit = G3.pit > 1 ? .78 : 1.3; else { G3.fly = { x: 0, z: 0, D: G3.ext * 1.5 }; } G3.fly = k === 'all' ? G3.fly : null; },
   wdQSkip: () => confirmBox('آموزش مأموریت‌ها رد شود؟', 'بله، رد کن', () => { closeModal(); wdData().q = 5; save(); const e = $('#wdQ'); if (e) e.hidden = true; }),
+  wdQSkipMt: () => { wdData().mtSkip = true; save(); },
   wdQClose: () => { const e = $('#wdQD'); if (e) e.hidden = true; },
   wdMute: () => wdMute(),
   wdMapOk: () => wdMapOk(),
