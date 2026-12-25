@@ -199,7 +199,7 @@ function wdLod(all) {                                                       // �
 /* ---------- فریم ---------- */
 const wdTint = b => { const h = hueOf(b.s) / 360, f = (n, k = (n + h * 12) % 12) => .76 - .26 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return [f(0), f(8), f(4)]; };
 function wdPose() {
-  if (WD.map) return { e: [WD.mc.x, 130, WD.mc.z + 22], l: [WD.mc.x, 0, WD.mc.z] };
+  if (WD.map) return { e: [WD.mc.x, 70, WD.mc.z + 45], l: [WD.mc.x, 0, WD.mc.z] };
   const p = WD.pl, cp = Math.cos(p.pit), eye = [p.x, p.h + EYE, p.z], look = [p.x - Math.sin(p.yaw) * cp, p.h + EYE + Math.sin(p.pit), p.z - Math.cos(p.yaw) * cp];
   if (WD.cine) { const b = WD.cine.b, H = wdTotalH(b), dx = p.x - b.x, dz = p.z - b.y, l = Math.hypot(dx, dz) || 1; return { e: [b.x + dx / l * 26, H * .45 + 9, b.y + dz / l * 26], l: [b.x, H * .6 + 1, b.y] }; }
   return { e: eye, l: look };
@@ -711,7 +711,7 @@ VIEW.world_after = () => {
   });
   st.addEventListener('pointermove', e => {
     const q = WD.ptr.get(e.pointerId); if (!q || WD.cine) return;
-    if (q.role === 'pan') { const s = 165 / WD.H, c = W_LIM - 40; WD.mc.x = Math.max(-c, Math.min(c, WD.mc.x - (e.clientX - q.lx) * s)); WD.mc.z = Math.max(-c, Math.min(c, WD.mc.z - (e.clientY - q.ly) * s)); q.lx = e.clientX; q.ly = e.clientY; }
+    if (q.role === 'pan') { const s = 120 / WD.H, c = W_LIM - 40; WD.mc.x = Math.max(-c, Math.min(c, WD.mc.x - (e.clientX - q.lx) * s)); WD.mc.z = Math.max(-c, Math.min(c, WD.mc.z - (e.clientY - q.ly) * s)); q.lx = e.clientX; q.ly = e.clientY; }
     else if (q.role === 'look') { WD.pl.yaw -= (e.clientX - q.lx) * .006; WD.pl.pit = Math.max(-1.3, Math.min(1.3, WD.pl.pit - (e.clientY - q.ly) * .006)); q.lx = e.clientX; q.ly = e.clientY; }
     else { let dx = e.clientX - q.x0, dy = e.clientY - q.y0; const l = Math.hypot(dx, dy), m = 46; if (l > m) { dx *= m / l; dy *= m / l; } WD.mvec = { x: Math.abs(dx) < 6 ? 0 : dx / m, y: Math.abs(dy) < 6 ? 0 : dy / m }; const k = js.firstChild; k.style.transform = `translate(${dx}px,${dy}px)`; }
   });
@@ -811,19 +811,18 @@ function wdMapOk() {
   for (const k of [...WD.trunks]) { const q = k.split(',').map(Number); if ((Math.abs(q[0] - b.x) < 8 && Math.abs(q[1] - b.y) < 8) || (Math.abs(q[0] - b.x - 8) < 3.5 && Math.abs(q[1] - b.y - 8) < 3.5)) { WD.rm.add(k); if (d.tr.length < 600) d.tr.push(k); } }
   save(); wdStatic(); wdBurst(b, 0); WD.msel = null; WD.mt = null; WD.mbad = ''; wdMapUI(); wdTip(`برج «${byId[b.s].fa}» جابه‌جا شد ✨`); setTimeout(() => wdTip(''), 2500);
 }
-function wdMapHero(x, z) {                                // آدمک دونده، بزرگ و رو به دوربینِ نقشه خوابانده
-  const a = [], t = RN.t; RN.t = WD.t; rn3Runner(a, [], 0, { dead: false, run: true, lean: 0 }); RN.t = t;
-  const v = a.slice(48), S = 4.6, c = Math.cos(1.2), s = Math.sin(1.2);                              // ۴۸ عدد اول: سایه
-  for (let i = 0; i < v.length; i += 8) { const y = v[i + 1] * S, d = v[i + 2] * S; v[i] = x + v[i] * S; v[i + 1] = 7 + y * c + d * s; v[i + 2] = z + 3 - y * s + d * c; }
-  return v;
+function wdMapHero(p) {                                   // آدمک دونده، به اندازهٔ واقعی، ایستاده و رو به سمت نگاه
+  const a = []; rn3Runner(a, [], 0, { dead: false, run: false, lean: 0 });
+  const S = .62, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  for (let i = 0; i < a.length; i += 8) { const x = a[i] * S, z = a[i + 2] * S; a[i] = p.x + x * c + z * s; a[i + 1] = p.h + a[i + 1] * S; a[i + 2] = p.z - x * s + z * c; }
+  return a;
 }
 function wdMapDraw(g, W, Z0, I) {                         // نشانه‌ها: جای پیشنهادی، برج انتخاب‌شده، بازیکن
   const gl = g.gl, put = (a, tint, gw) => { if (!a.length) return; gl.bindBuffer(gl.ARRAY_BUFFER, WD.dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); wdDrawV(g, { b: WD.dyn, n: a.length / 8 }, W, Z0, I, tint, gw); };
   const ring = (a, x, z, h, w, y) => { wdBoxV(a, x - h, y, z - h, x + h, y + .25, z - h + w, [1, 1, 1]); wdBoxV(a, x - h, y, z + h - w, x + h, y + .25, z + h, [1, 1, 1]); wdBoxV(a, x - h, y, z - h, x - h + w, y + .25, z + h, [1, 1, 1]); wdBoxV(a, x + h - w, y, z - h, x + h, y + .25, z + h, [1, 1, 1]); };
   const tw = Math.sin(WD.t * 6) * .5 + .5, p = WD.pl;
-  { const a = []; ring(a, p.x, p.z, 3 + tw * .6, .5, .08); put(a, [1, .85, .15], .35); }           // حلقهٔ زیر پا
-  { const a = []; for (let i = 0; i < 3; i++) { const d = 4.6 + i * .8, w = 1.1 - i * .4, x = p.x - Math.sin(p.yaw) * d, z = p.z - Math.cos(p.yaw) * d; wdBoxV(a, x - w / 2, .1, z - w / 2, x + w / 2, .5, z + w / 2, [1, 1, 1]); } put(a, [1, .5, .1], .35); }   // سمت نگاه
-  put(wdMapHero(p.x, p.z), I, .06);
+  { const a = []; ring(a, p.x, p.z, 1.3 + tw * .4, .22, p.h + .06); put(a, [1, .85, .15], .35); }   // حلقهٔ نازک تا آدمک پیدا شود
+  put(wdMapHero(p), I, 0);
   for (const b of wdData().b) if (wdDone(b)) { const a = []; ring(a, b.x, b.y, 6.5, .5, .05); put(a, WD.msel === b ? [1, .9, .2] : [.4, .9, .5], WD.msel === b ? .4 + tw * .4 : .1); }
   if (WD.msel && WD.mt) { const a = []; wdBoxV(a, WD.mt.x - 5, .05, WD.mt.z - 5, WD.mt.x + 5, .3, WD.mt.z + 5, [1, 1, 1]); put(a, WD.mbad ? [1, .3, .3] : [.3, 1, .45], .25 + tw * .25); }
 }

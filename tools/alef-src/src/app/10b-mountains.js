@@ -1,17 +1,32 @@
 /* ============ کوه‌های معدن ============
-   هر کوه هرمی از مکعب است. بیشترش سنگ قهوه‌ایِ معمولی است؛ فقط یک رگهٔ حرف‌دار از دامنه (رو به شهر) تا دل کوه می‌رود و در مرکز پهن می‌شود.
+   هر کوه توده‌ای ناهموار از ستون‌های مکعبی است. بیشترش سنگ قهوه‌ایِ معمولی است؛ فقط یک رگهٔ حرف‌دار از دامنه (رو به شهر) تا دل کوه می‌رود و در مرکز پهن می‌شود.
    جنس و حرف هر خانه از روی مختصاتش حساب می‌شود (ذخیره لازم ندارد)؛ فقط خانه‌های کنده‌شده در P().wd.dug می‌مانند و دیگر پر نمی‌شوند.
    همه بیرون از محدودهٔ دنیای قدیم (±۷۶) هستند تا روی برج‌ها و بلوک‌های ذخیره‌شده نیفتند. */
-const W_MTS = [{ x: -104, z: -24, r: 10, dx: 1, dz: 0 }, { x: 18, z: -108, r: 11, dx: 0, dz: 1 }, { x: -36, z: 112, r: 10, dx: 0, dz: -1 }, { x: 112, z: 58, r: 10, dx: -1, dz: 0 }, { x: 108, z: -100, r: 9, dx: -1, dz: 0 }];   // dx,dz: سمت دهانهٔ معدن
+const W_MTS = [{ x: -104, z: -24, r: 19, dx: 1, dz: 0 }, { x: 18, z: -108, r: 21, dx: 0, dz: 1 }, { x: -36, z: 112, r: 19, dx: 0, dz: -1 }, { x: 112, z: 58, r: 18, dx: -1, dz: 0 }, { x: 108, z: -100, r: 17, dx: -1, dz: 0 }];   // dx,dz: سمت دهانهٔ معدن
+const wdNoise = (x, z) => {                               // نویز نرم برای ناهمواری
+  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, s = t => t * t * (3 - 2 * t), a = wdHash(i, j), b = wdHash(i + 1, j), c = wdHash(i, j + 1), d = wdHash(i + 1, j + 1);
+  return a + (b - a) * s(u) + (c - a) * s(v) + (a - b - c + d) * s(u) * s(v);
+};
+function wdMtH(m, x, z) {                                 // بلندیِ ستونِ سنگ در این خانه
+  if (!m.h) m.h = new Map(); const k = x + ',' + z; let h = m.h.get(k);
+  if (h === undefined) {
+    const a = x - m.x, b = z - m.z, d = Math.hypot(a, b), u = a * m.dx + b * m.dz, t = Math.abs(a * m.dz - b * m.dx);
+    h = d > m.r ? 0 : Math.max(0, Math.round((m.r - d) * .95 + (wdNoise(x / 5, z / 5) - .5) * 9 + (wdNoise(x / 2.2 + 40, z / 2.2) - .5) * 4));
+    if (u >= 0 && t <= 3) h = u > m.r - 1 ? 0 : Math.max(h, 5);           // دهانه: دیوارهٔ صاف و راهِ باز جلویش
+    else if (u > m.r - 1 && t <= 5) h = Math.min(h, 1);
+    m.h.set(k, h);
+  }
+  return h;
+}
 function wdVein(x, y, z) {                                // آیا این خانه از رگهٔ حرف‌دار است؟
   const m = wdMtAt(x, z); if (!m) return false; const a = x - m.x, b = z - m.z;
-  return (y <= 3 && a * m.dx + b * m.dz >= 0 && Math.abs(a * m.dz - b * m.dx) <= 2) || (y <= 4 && Math.max(Math.abs(a), Math.abs(b)) <= 3);
+  return (y <= 3 && a * m.dx + b * m.dz >= 0 && Math.abs(a * m.dz - b * m.dx) <= 2) || (y <= 5 && Math.max(Math.abs(a), Math.abs(b)) <= 4);
 }
 const wdMtMouth = (m, d) => ({ x: m.x + m.dx * (m.r + d), z: m.z + m.dz * (m.r + d) });
 const W_MT_LETTERS = 'ااااااااااللللللليييييوووووممممنننننرررهههبببففككتتععددسسذذققححججةةششصصخخءءثثططززضضئئغغظؤ';   // به نسبت تکرار در سوره‌ها
 const wdMtAt = (x, z, pad = 0) => W_MTS.find(m => Math.abs(x - m.x) <= m.r + pad && Math.abs(z - m.z) <= m.r + pad);
 function wdRockAt(x, y, z) {                              // آیا این خانه هنوز سنگِ کوه است؟
-  if (y < 0) return false; const m = wdMtAt(x, z); if (!m || Math.max(Math.abs(x - m.x), Math.abs(z - m.z)) > m.r - y) return false;
+  if (y < 0) return false; const m = wdMtAt(x, z); if (!m || y >= wdMtH(m, x, z)) return false;
   return !WD.dug.has(x + ',' + y + ',' + z);
 }
 const wdRockLetter = (x, y, z) => W_MT_LETTERS[Math.floor(wdHash(x + y * 57.31, z - y * 23.17) * W_MT_LETTERS.length) % W_MT_LETTERS.length];
@@ -35,7 +50,7 @@ function wdRockFloor(x, z, h) {                           // بلندترین س
 }
 function wdMtGeo(k) {                                     // فقط رویه‌هایی که به هوا باز است کشیده می‌شود
   const g = WD.gl, gl = g.gl, m = W_MTS[k], a = [], r = [];
-  for (let y = 0; y <= m.r; y++) for (let x = m.x - m.r + y; x <= m.x + m.r - y; x++) for (let z = m.z - m.r + y; z <= m.z + m.r - y; z++) {
+  for (let x = m.x - m.r; x <= m.x + m.r; x++) for (let z = m.z - m.r; z <= m.z + m.r; z++) for (let y = 0, top = wdMtH(m, x, z); y < top; y++) {
     if (!wdRockAt(x, y, z)) continue; const f = [];
     if (!wdRockAt(x, y + 1, z)) f.push('top'); if (y > 0 && !wdRockAt(x, y - 1, z)) f.push('bot'); if (!wdRockAt(x + 1, y, z)) f.push('px'); if (!wdRockAt(x - 1, y, z)) f.push('nx'); if (!wdRockAt(x, y, z + 1)) f.push('pz'); if (!wdRockAt(x, y, z - 1)) f.push('nz');
     if (!f.length) continue;
