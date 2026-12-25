@@ -6,7 +6,7 @@
 const W_LIM = 150, W_BW = 10, W_GAP = 20, EYE = 1.6, PR = .35;
 const W_PLAZA = { x: 0, y: 0 }, W_MINE = { x: 46, y: 0 };
 const WD = { loop: false, cv: null, W: 0, H: 0, gl: null, pl: { x: 2, z: 5, h: 0, vy: 0, yaw: .38, pit: -.05, mv: 0 }, keys: {}, ptr: new Map(), mvec: { x: 0, y: 0 }, jump: false,
-  t: 0, last: 0, parts: [], anim: null, cine: null, ret: 0, tb: null, near: null, tip: 0, floors: new Map(), ores: [], loose: [], bmap: new Map(), cols: new Map(), blkV: null, sel: 1, rm: new Set(), treeHp: {}, dug: new Set(), mtV: [], rockHp: {}, placeC: null, chain: [], blocks: [], swing: 0, bag: false, lex: null, aim: null, oreDirty: true, atlas: null, shake: 0, eye: null, look: null, trunks: new Set(), stat: null, fontOK: false, tex: {}, lodT: 0 };
+  t: 0, last: 0, parts: [], anim: null, cine: null, ret: 0, tb: null, near: null, tip: 0, floors: new Map(), ores: [], loose: [], bmap: new Map(), cols: new Map(), blkV: null, sel: 1, rm: new Set(), treeHp: {}, dug: new Set(), mtV: [], mtR: [], rockHp: {}, placeC: null, chain: [], blocks: [], swing: 0, bag: false, lex: null, aim: null, oreDirty: true, atlas: null, shake: 0, eye: null, look: null, trunks: new Set(), stat: null, fontOK: false, tex: {}, lodT: 0 };
 
 const wdData = () => { const p = P(); if (!p.wd) p.wd = { b: [] }; return p.wd; };
 const wdB = s => wdData().b.find(b => b.s === s);
@@ -50,7 +50,7 @@ function wdBlocked(x, z, r = PR, ig) {                                   // ig =
 const wdHash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7 + 17.3) * 43758.5453; return v - Math.floor(v); };
 function wdTreeAt(x, y) {
   if (wdHash(x, y) > .016 || WD.rm.has(x + ',' + y)) return false;
-  if (Math.hypot(x - W_PLAZA.x, y - W_PLAZA.y) < 10 || (Math.abs(x - W_MINE.x) < 15 && Math.abs(y - W_MINE.y) < 15) || wdMtAt(x, y, 3)) return false;
+  if (Math.hypot(x - W_PLAZA.x, y - W_PLAZA.y) < 10 || (Math.abs(x - W_MINE.x) < 15 && Math.abs(y - W_MINE.y) < 15) || wdMtAt(x, y, 3) || W_MTS.some(m => { const q = wdMtMouth(m, 7); return Math.abs(x - q.x) < 8 && Math.abs(y - q.z) < 8; })) return false;   // جلوی دهانهٔ معدن باز است
   for (const b of wdData().b) if (Math.abs(x - b.x) < 9 && Math.abs(y - b.y) < 9) return false;
   for (const t of wdTables()) if (Math.abs(x - t.x) < 4 && Math.abs(y - t.y) < 4) return false;
   return true;
@@ -219,6 +219,7 @@ function wdDraw(dt) {
   if (!WD.map) wdDrawV(g, WD.clouds, BL, Z0, I, [1, 1, 1]);
   wdDrawV(g, WD.stat, BL, Z0, I, I);
   if (WD.oreV && WD.atlas) wdDrawV(g, WD.oreV, WD.atlas.tex, Z0, I, I);
+  for (const v of WD.mtR) if (v) wdDrawV(g, v, BL, Z0, I, I);
   if (WD.atlas) for (const v of WD.mtV) if (v) wdDrawV(g, v, WD.atlas.tex, Z0, I, I);
   if (WD.blkV) wdDrawV(g, WD.blkV, BL, Z0, I, I);
   if (!WD.tb && !WD.bag && !WD.cine && (WD.aim || WD.placeC)) {
@@ -473,8 +474,8 @@ function wdMineNow() {
       if (Math.random() < .5) { wdGive(2, 1); toast(`حرف «${o.l}» و یک سنگ به کوله رفت 🎒`); } else toast(`حرف «${o.l}» به کوله اضافه شد 🎒`); save(); wdBagRender();
     }
   } else if (tg.k === 'mt') {
-    const key = wdKey(tg.x, tg.y, tg.z); WD.swing = .3; chime('tick'); WD.rockHp[key] = (WD.rockHp[key] || 2) - 1; wdBurstAt(tg.x, tg.y, tg.z, [.62, .64, .7], 8);
-    if (WD.rockHp[key] <= 0) { delete WD.rockHp[key]; const l = wdDig(tg.x, tg.y, tg.z); chime('good'); wdBurstAt(tg.x, tg.y, tg.z, [.9, .9, .95], 16); toast(`حرف «${l}» به کوله اضافه شد 🎒`); wdBagRender(); }
+    const key = wdKey(tg.x, tg.y, tg.z); WD.swing = .3; chime('tick'); WD.rockHp[key] = (WD.rockHp[key] || 2) - 1; wdBurstAt(tg.x, tg.y, tg.z, wdVein(tg.x, tg.y, tg.z) ? [.62, .64, .7] : [.55, .4, .28], 8);
+    if (WD.rockHp[key] <= 0) { delete WD.rockHp[key]; const l = wdDig(tg.x, tg.y, tg.z); wdBurstAt(tg.x, tg.y, tg.z, l ? [.9, .9, .95] : [.5, .36, .24], 16); if (l) { chime('good'); toast(`حرف «${l}» به کوله اضافه شد 🎒`); wdBagRender(); } }
   } else if (tg.k === 'tree') {
     const key = tg.x + ',' + tg.z; WD.swing = .38; chime('tick'); WD.treeHp[key] = (WD.treeHp[key] || 3) - 1; wdBurstAt(tg.x, 1.5, tg.z, [.5, .36, .2], 8);
     if (WD.treeHp[key] <= 0) { delete WD.treeHp[key]; const d = wdData(); (d.tr = d.tr || []).push(key); if (d.tr.length > 600) d.tr.shift(); WD.rm.add(key); wdStatic(); wdGive(3, 4); wdGive(4, 3); wdBurstAt(tg.x, 2, tg.z, [.4, .75, .3], 24); chime('good'); toast('۴ چوب و ۳ برگ به دست آمد 🪵'); save(); }
@@ -681,7 +682,7 @@ function wdTowers() {
 }
 const wdGo = s => {
   const p = WD.pl; WD.tb = null; wdOv();
-  if (s <= -10) { const m = W_MTS[-10 - s]; p.x = m.x; p.z = m.z + m.r + 3; p.yaw = 0; p.pit = -.05; } else if (s < 0) { p.x = W_MINE.x - 16; p.z = W_MINE.y; p.yaw = -Math.PI / 2; } else if (!s) { p.x = 2; p.z = 5; p.yaw = .38; } else { const b = wdB(s); if (b) { p.x = b.x + 6.5; p.z = b.y + 9; p.yaw = Math.atan2(p.x - (b.x + 8), p.z - (b.y + 8)) + Math.PI; } }
+  if (s <= -10) { const m = W_MTS[-10 - s], q = wdMtMouth(m, 4); p.x = q.x; p.z = q.z; p.yaw = Math.atan2(m.dx, m.dz); p.pit = -.05; } else if (s < 0) { p.x = W_MINE.x - 16; p.z = W_MINE.y; p.yaw = -Math.PI / 2; } else if (!s) { p.x = 2; p.z = 5; p.yaw = .38; } else { const b = wdB(s); if (b) { p.x = b.x + 6.5; p.z = b.y + 9; p.yaw = Math.atan2(p.x - (b.x + 8), p.z - (b.y + 8)) + Math.PI; } }
   WD.eye = null; wdActBtn();
 };
 
@@ -697,7 +698,7 @@ VIEW.world_after = () => {
   const g = WD.gl, gl = g.gl; WD.tex = { block: wdTexCanvas(g, wdBlockTex(), true) }; WD.dyn = gl.createBuffer();
   const wc = document.createElement('canvas'); wc.width = wc.height = 2; wc.getContext('2d').fillStyle = '#fff'; wc.getContext('2d').fillRect(0, 0, 2, 2); WD.tex.white = wdTexCanvas(g, wc, false);
   gl.bindTexture(gl.TEXTURE_2D, WD.tex.block); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-  WD.ores = []; WD.loose = []; WD.atlas = null; WD.oreV = null; WD.treeHp = {}; WD.rockHp = {}; WD.dug = new Set(wdData().dug || []); WD.mtV = []; wdBlocksLoad(); WD.blkV = null; WD.chain = []; WD.blocks = []; WD.swing = 0; WD.bag = false; WD.lex = null; WD.dyn2 = gl.createBuffer(); wdStatic(); WD.fontOK = false; wdOresInit(); W_MTS.forEach((_, k) => wdMtGeo(k)); wdBarRender(); WD.q = { t: 0, sig: '' }; const q0 = wdStage(wdQEval(true).q);
+  WD.ores = []; WD.loose = []; WD.atlas = null; WD.oreV = null; WD.treeHp = {}; WD.rockHp = {}; WD.dug = new Set(wdData().dug || []); WD.mtV = []; WD.mtR = []; wdBlocksLoad(); WD.blkV = null; WD.chain = []; WD.blocks = []; WD.swing = 0; WD.bag = false; WD.lex = null; WD.dyn2 = gl.createBuffer(); wdStatic(); WD.fontOK = false; wdOresInit(); W_MTS.forEach((_, k) => wdMtGeo(k)); wdBarRender(); WD.q = { t: 0, sig: '' }; const q0 = wdStage(wdQEval(true).q);
   (document.fonts && document.fonts.load ? document.fonts.load('30px "Scheherazade New"').catch(() => { }) : Promise.resolve()).then(() => { WD.fontOK = true; if (WD.atlas && R().name === 'world') { WD.atlas = null; wdOreGeo(); W_MTS.forEach((_, k) => wdMtGeo(k)); } });
   if (!WD.loop) { WD.loop = true; WD.last = 0; requestAnimationFrame(wdFrame); }
   if (!WD.tip && q0 >= 5) { WD.tip = 1; wdTip('چپ صفحه را بکش تا راه بروی، راست را بکش تا نگاه کنی. به معدن ⛏️ برو (🧭) و حرف بکن'); setTimeout(() => wdTip(''), 7000); }
@@ -810,10 +811,19 @@ function wdMapOk() {
   for (const k of [...WD.trunks]) { const q = k.split(',').map(Number); if ((Math.abs(q[0] - b.x) < 8 && Math.abs(q[1] - b.y) < 8) || (Math.abs(q[0] - b.x - 8) < 3.5 && Math.abs(q[1] - b.y - 8) < 3.5)) { WD.rm.add(k); if (d.tr.length < 600) d.tr.push(k); } }
   save(); wdStatic(); wdBurst(b, 0); WD.msel = null; WD.mt = null; WD.mbad = ''; wdMapUI(); wdTip(`برج «${byId[b.s].fa}» جابه‌جا شد ✨`); setTimeout(() => wdTip(''), 2500);
 }
+function wdMapHero(x, z) {                                // آدمک دونده، بزرگ و رو به دوربینِ نقشه خوابانده
+  const a = [], t = RN.t; RN.t = WD.t; rn3Runner(a, [], 0, { dead: false, run: true, lean: 0 }); RN.t = t;
+  const v = a.slice(48), S = 4.6, c = Math.cos(1.2), s = Math.sin(1.2);                              // ۴۸ عدد اول: سایه
+  for (let i = 0; i < v.length; i += 8) { const y = v[i + 1] * S, d = v[i + 2] * S; v[i] = x + v[i] * S; v[i + 1] = 7 + y * c + d * s; v[i + 2] = z + 3 - y * s + d * c; }
+  return v;
+}
 function wdMapDraw(g, W, Z0, I) {                         // نشانه‌ها: جای پیشنهادی، برج انتخاب‌شده، بازیکن
   const gl = g.gl, put = (a, tint, gw) => { if (!a.length) return; gl.bindBuffer(gl.ARRAY_BUFFER, WD.dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); wdDrawV(g, { b: WD.dyn, n: a.length / 8 }, W, Z0, I, tint, gw); };
   const ring = (a, x, z, h, w, y) => { wdBoxV(a, x - h, y, z - h, x + h, y + .25, z - h + w, [1, 1, 1]); wdBoxV(a, x - h, y, z + h - w, x + h, y + .25, z + h, [1, 1, 1]); wdBoxV(a, x - h, y, z - h, x - h + w, y + .25, z + h, [1, 1, 1]); wdBoxV(a, x + h - w, y, z - h, x + h, y + .25, z + h, [1, 1, 1]); };
-  const pl = [], tw = Math.sin(WD.t * 6) * .5 + .5; wdBoxV(pl, WD.pl.x - .5, 0, WD.pl.z - .5, WD.pl.x + .5, 16, WD.pl.z + .5, [1, 1, 1]); put(pl, [1, .2, .2], .3 + tw * .3);
+  const tw = Math.sin(WD.t * 6) * .5 + .5, p = WD.pl;
+  { const a = []; ring(a, p.x, p.z, 3 + tw * .6, .5, .08); put(a, [1, .85, .15], .35); }           // حلقهٔ زیر پا
+  { const a = []; for (let i = 0; i < 3; i++) { const d = 4.6 + i * .8, w = 1.1 - i * .4, x = p.x - Math.sin(p.yaw) * d, z = p.z - Math.cos(p.yaw) * d; wdBoxV(a, x - w / 2, .1, z - w / 2, x + w / 2, .5, z + w / 2, [1, 1, 1]); } put(a, [1, .5, .1], .35); }   // سمت نگاه
+  put(wdMapHero(p.x, p.z), I, .06);
   for (const b of wdData().b) if (wdDone(b)) { const a = []; ring(a, b.x, b.y, 6.5, .5, .05); put(a, WD.msel === b ? [1, .9, .2] : [.4, .9, .5], WD.msel === b ? .4 + tw * .4 : .1); }
   if (WD.msel && WD.mt) { const a = []; wdBoxV(a, WD.mt.x - 5, .05, WD.mt.z - 5, WD.mt.x + 5, .3, WD.mt.z + 5, [1, 1, 1]); put(a, WD.mbad ? [1, .3, .3] : [.3, 1, .45], .25 + tw * .25); }
 }
@@ -865,7 +875,7 @@ function wdQTick(dt) {
   const tot = byId[114].v.length, tg = wdQTarget(q, st), p = WD.pl; let prog = '', hint = (wdQT[q] || {}).h || '';
   if (hunt) {
     const m = wdMtNearest(), dx = m.x - p.x, dz = m.z - p.z, rel = (Math.atan2(dx, -dz) + p.yaw) * 180 / Math.PI;
-    const h = `<div class="wd-qh"><b>⛰️ مأموریت کوهستان: معدن تازه را پیدا کن</b><button class="wd-qs" data-act="wdQSkipMt" aria-label="رد کردن مأموریت کوهستان">✕</button></div><p>کوه‌های دور پر از سنگِ حرف‌دارند. فلش ⬆ را دنبال کن.</p><span class="wd-qar"></span>`;
+    const h = `<div class="wd-qh"><b>⛰️ مأموریت کوهستان: معدن تازه را پیدا کن</b><button class="wd-qs" data-act="wdQSkipMt" aria-label="رد کردن مأموریت کوهستان">✕</button></div><p>معدن‌ها در دلِ کوه‌های دورند. فلش ⬆ را دنبال کن تا سنگ‌های حرف‌دارِ دامنه را ببینی.</p><span class="wd-qar"></span>`;
     e.hidden = false; if (w) w.classList.add('hasq'); if (WD.q.html !== h) { WD.q.html = h; e.innerHTML = h; }
     e.querySelector('.wd-qar').innerHTML = `<i style="transform:rotate(${rel.toFixed(0)}deg)">⬆</i><small>${fa(Math.round(Math.hypot(dx, dz)))}</small>`;
     return;

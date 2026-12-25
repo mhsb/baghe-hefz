@@ -1,8 +1,13 @@
 /* ============ کوه‌های معدن ============
-   هر کوه هرمی از مکعب‌های حرف‌دار است. حرف هر خانه از روی مختصاتش حساب می‌شود (ذخیره لازم ندارد)؛
-   فقط خانه‌های کنده‌شده در P().wd.dug می‌مانند و دیگر پر نمی‌شوند، پس می‌شود داخل کوه تونل زد.
+   هر کوه هرمی از مکعب است. بیشترش سنگ قهوه‌ایِ معمولی است؛ فقط یک رگهٔ حرف‌دار از دامنه (رو به شهر) تا دل کوه می‌رود و در مرکز پهن می‌شود.
+   جنس و حرف هر خانه از روی مختصاتش حساب می‌شود (ذخیره لازم ندارد)؛ فقط خانه‌های کنده‌شده در P().wd.dug می‌مانند و دیگر پر نمی‌شوند.
    همه بیرون از محدودهٔ دنیای قدیم (±۷۶) هستند تا روی برج‌ها و بلوک‌های ذخیره‌شده نیفتند. */
-const W_MTS = [{ x: -104, z: -24, r: 10 }, { x: 18, z: -108, r: 11 }, { x: -36, z: 112, r: 10 }, { x: 112, z: 58, r: 10 }, { x: 108, z: -100, r: 9 }];
+const W_MTS = [{ x: -104, z: -24, r: 10, dx: 1, dz: 0 }, { x: 18, z: -108, r: 11, dx: 0, dz: 1 }, { x: -36, z: 112, r: 10, dx: 0, dz: -1 }, { x: 112, z: 58, r: 10, dx: -1, dz: 0 }, { x: 108, z: -100, r: 9, dx: -1, dz: 0 }];   // dx,dz: سمت دهانهٔ معدن
+function wdVein(x, y, z) {                                // آیا این خانه از رگهٔ حرف‌دار است؟
+  const m = wdMtAt(x, z); if (!m) return false; const a = x - m.x, b = z - m.z;
+  return (y <= 3 && a * m.dx + b * m.dz >= 0 && Math.abs(a * m.dz - b * m.dx) <= 2) || (y <= 4 && Math.max(Math.abs(a), Math.abs(b)) <= 3);
+}
+const wdMtMouth = (m, d) => ({ x: m.x + m.dx * (m.r + d), z: m.z + m.dz * (m.r + d) });
 const W_MT_LETTERS = 'ااااااااااللللللليييييوووووممممنننننرررهههبببففككتتععددسسذذققححججةةششصصخخءءثثططززضضئئغغظؤ';   // به نسبت تکرار در سوره‌ها
 const wdMtAt = (x, z, pad = 0) => W_MTS.find(m => Math.abs(x - m.x) <= m.r + pad && Math.abs(z - m.z) <= m.r + pad);
 function wdRockAt(x, y, z) {                              // آیا این خانه هنوز سنگِ کوه است؟
@@ -29,24 +34,30 @@ function wdRockFloor(x, z, h) {                           // بلندترین س
   return f;
 }
 function wdMtGeo(k) {                                     // فقط رویه‌هایی که به هوا باز است کشیده می‌شود
-  const g = WD.gl, gl = g.gl, m = W_MTS[k], a = [];
+  const g = WD.gl, gl = g.gl, m = W_MTS[k], a = [], r = [];
   for (let y = 0; y <= m.r; y++) for (let x = m.x - m.r + y; x <= m.x + m.r - y; x++) for (let z = m.z - m.r + y; z <= m.z + m.r - y; z++) {
     if (!wdRockAt(x, y, z)) continue; const f = [];
     if (!wdRockAt(x, y + 1, z)) f.push('top'); if (y > 0 && !wdRockAt(x, y - 1, z)) f.push('bot'); if (!wdRockAt(x + 1, y, z)) f.push('px'); if (!wdRockAt(x - 1, y, z)) f.push('nx'); if (!wdRockAt(x, y, z + 1)) f.push('pz'); if (!wdRockAt(x, y, z - 1)) f.push('nz');
-    if (f.length) wdCellBox(a, x, z, y, y + 1, .5, wdCell(wdRockLetter(x, y, z), 's'), f);
+    if (!f.length) continue;
+    if (wdVein(x, y, z)) wdCellBox(a, x, z, y, y + 1, .5, wdCell(wdRockLetter(x, y, z), 's'), f);
+    else { const h = .88 + wdHash(x + y * 13, z - y * 7) * .24; wdBoxV(r, x - .5, y, z - .5, x + .5, y + 1, z + .5, [.5 * h, .35 * h, .23 * h], f.join(',')); }
   }
-  if (WD.mtV[k]) gl.deleteBuffer(WD.mtV[k].b);
-  WD.mtV[k] = a.length ? wdVBO(g, a) : null; wdAtlasSync();
+  for (const v of [WD.mtV[k], WD.mtR[k]]) if (v) gl.deleteBuffer(v.b);
+  WD.mtV[k] = a.length ? wdVBO(g, a) : null; WD.mtR[k] = r.length ? wdVBO(g, r) : null; wdAtlasSync();
 }
-function wdDig(x, y, z) {                                 // کندن یک سنگ: حرف به کوله می‌رود و جایش خالی می‌ماند
-  const l = wdRockLetter(x, y, z), k = x + ',' + y + ',' + z, d = wdData(), L = wdL();
-  WD.dug.add(k); (d.dug = d.dug || []).push(k); L[l] = Math.min(99, (L[l] || 0) + 1); save();
-  if (WD.gl) wdMtGeo(W_MTS.indexOf(wdMtAt(x, z)));
+function wdFound(k) {                                     // ثبت کشف معدن
+  const d = wdData(); d.mt = d.mt || []; if (k < 0 || d.mt.includes(k)) return false;
+  d.mt.push(k); save(); return true;
+}
+function wdDig(x, y, z) {                                 // کندن یک خانه: از رگه حرف و از بقیه سنگ می‌دهد؛ جایش خالی می‌ماند
+  const l = wdVein(x, y, z) ? wdRockLetter(x, y, z) : '', k = x + ',' + y + ',' + z, d = wdData(), i = W_MTS.indexOf(wdMtAt(x, z));
+  WD.dug.add(k); (d.dug = d.dug || []).push(k);
+  if (l) { const L = wdL(); L[l] = Math.min(99, (L[l] || 0) + 1); wdFound(i); } else wdGive(2, 1);
+  save(); if (WD.gl) wdMtGeo(i);
   return l;
 }
-function wdMtCheck() {                                    // نزدیک‌شدن به کوهِ تازه یعنی کشف معدن
-  const p = WD.pl, k = W_MTS.findIndex(m => Math.abs(p.x - m.x) < m.r + 4 && Math.abs(p.z - m.z) < m.r + 4); if (k < 0) return;
-  const d = wdData(); d.mt = d.mt || []; if (d.mt.includes(k)) return;
-  d.mt.push(k); save(); chime('big'); toast('⛰️ معدن کوهستان را پیدا کردی! سنگ‌ها را بکن؛ پشتشان حرف‌های تازه است');
+function wdMtCheck() {                                    // رسیدن به دهانهٔ حرف‌دار یعنی کشف معدن
+  const p = WD.pl, k = W_MTS.findIndex(m => { const q = wdMtMouth(m, 1); return Math.hypot(p.x - q.x, p.z - q.z) < 8; });
+  if (k >= 0 && wdFound(k)) { chime('big'); toast('⛰️ معدن دلِ کوه را پیدا کردی! سنگ‌های حرف‌دار را بکن و جلو برو'); }
 }
-const wdMtNearest = () => W_MTS.reduce((b, m) => Math.hypot(m.x - WD.pl.x, m.z - WD.pl.z) < Math.hypot(b.x - WD.pl.x, b.z - WD.pl.z) ? m : b);
+const wdMtNearest = () => W_MTS.map(m => wdMtMouth(m, 1)).reduce((b, q) => Math.hypot(q.x - WD.pl.x, q.z - WD.pl.z) < Math.hypot(b.x - WD.pl.x, b.z - WD.pl.z) ? q : b);

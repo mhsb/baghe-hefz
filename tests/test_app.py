@@ -94,6 +94,11 @@ def app_tests(b, url):
         kept:cleanWd(wdData()).dug.length, far:cleanWd({b:[{s:114,x:120,y:-90,n:1}]}).b.length}})()""")
     check('کندن کوه: حرف می‌دهد، جایش خالی می‌ماند و پشتش سنگ است', r['before'] and r['got'] == 2 and r['wall'] and r['open'] and r['behind'] and r['saved'] == 2)
     check('تونل و برج دور در پشتیبان می‌مانند', r['kept'] == 2 and r['far'] == 1)
+    v = pg.evaluate("""(()=>{const m=W_MTS[0]; let surf=0, letters=0; for(let y=0;y<=m.r;y++) for(let z=m.z-m.r+y; z<=m.z+m.r-y; z++) for(const x of [m.x-m.r+y, m.x+m.r-y]) { surf++; if(wdVein(x,y,z)) letters++ }
+      const z=m.z+7, x=m.x+m.r-7, n=wdLsum(), s=wdM()[2]||0; const l=wdDig(x,0,z);
+      return {part: letters>0 && letters/surf<.15, inner: wdVein(m.x+2,1,m.z) && wdVein(m.x,4,m.z), plain: l==='' && wdLsum()===n && wdM()[2]===s+1}})()""")
+    check('بیشتر کوه سنگ ساده است و رگهٔ حرف‌دار تا دلش می‌رود', v['part'] and v['inner'] and v['plain'])
+    pg.evaluate('wdData().mt = []')  # کندنِ حرف معدن را کشف‌شده می‌کند
     pg.wait_for_selector('[data-act=wdQSkipMt]')
     pg.evaluate("WD.pl.x = W_MTS[1].x; WD.pl.z = W_MTS[1].z + W_MTS[1].r + 2")
     pg.wait_for_function("(wdData().mt || []).includes(1)")
