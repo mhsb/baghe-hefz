@@ -106,6 +106,11 @@ def app_tests(b, url):
     pg.evaluate("go('')")
     pg.wait_for_selector('.big-game')
 
+    pg.evaluate("go('')")
+    pg.click('.sea-card')
+    pg.wait_for_selector('.toast')
+    check('دریای معنا تا منتشر نشده «به‌زودی» می‌گوید', 'به‌زودی' in pg.locator('.toast').last.inner_text() and pg.locator('.sea-card').count() == 1)
+
     pg.evaluate("go('parents')"); pg.evaluate("S.set.pin = '1234'; gateQ = null; draw()")
     pg.click('[data-act=pinForgot]'); pg.fill('#ans', '1'); pg.click('[data-act=mathGo]')
     check('جواب غلط سؤال سخت را آسان نمی‌کند', pg.evaluate('gateQ.hard && gateQ.a >= 17 && gateQ.b >= 13'))

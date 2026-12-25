@@ -135,6 +135,7 @@ const A = {
   },
   gameStart: el => startGame(el.dataset.g),
   lockedGame: el => openLocked(el.dataset.g),
+  seaOpen: () => openSea(),
   stat: el => toast(el.dataset.k === 'stars' ? '⭐ ستاره‌هایی که با تمرین جمع کرده‌ای' : '☀️ چند روز پشت‌سرهم تمرین کرده‌ای'),
   wdQLearn: () => { stopAudio(); WD.tb = null; startLearnFrom(114, 1); if (sess) sess.back = 'world'; },
   unlockGo: el => { closeModal(); if (el.dataset.g === 'run') startLearnFrom(114, 1); else startMode('new'); },

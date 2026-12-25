@@ -20,7 +20,18 @@ function bigCard(id) {
     <span class="art" aria-hidden="true">${ok ? '' : '<i>🔒</i>'}</span><b>${g.name}</b>
     <small>${ok ? (rec ? '🏆 ' + fa(rec) : g.desc) : u.text}</small>${ok ? '<span class="play">بازی کن ▶</span>' : lockBar(u) + '<span class="play">چطور باز شود؟</span>'}</button>`;
 }
-const bigGames = () => `<div class="big-games">${bigCard('world')}${bigCard('run')}</div>`;
+const bigGames = () => `<div class="big-games">${bigCard('world')}${bigCard('run')}</div>${seaCard()}`;
+
+/* دریای معنا برنامه‌ای جداست (ریپوی خودش) که کنار باغ حفظ روی همان دامنه منتشر می‌شود */
+const SEA_URL = '../darya-mana/';
+const seaCard = () => `<button class="sea-card" data-act="seaOpen"><span aria-hidden="true">🌊</span><span><b>دریای معنا</b><small>معنی کلمه‌ها را از ته دریا بیاور</small></span><span class="go" aria-hidden="true">‹</span></button>`;
+async function openSea() {
+  if (location.protocol === 'file:') { toast('دریای معنا در نسخهٔ آنلاین باز می‌شود'); return; }
+  try {
+    const r = await fetch(SEA_URL + 'manifest.json');
+    if (r.ok) location.href = SEA_URL; else toast('🌊 دریای معنا به‌زودی باز می‌شود');
+  } catch (e) { toast('برای بارِ اولِ دریای معنا اینترنت لازم است'); }
+}
 function smallCard(id) {
   const g = GAMES[id], ok = gameOpen(id), u = ok ? null : unlockNeed(id);
   return `<button class="mini-game${ok ? '' : ' locked'}" style="--gh:${g.hue}" data-act="${ok ? 'gameStart' : 'lockedGame'}" data-g="${id}">
