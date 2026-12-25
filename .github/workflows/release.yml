@@ -36,7 +36,7 @@ jobs:
       - name: Package
         run: |
           mkdir dist
-          APP="index.html sw.js manifest.json icon-192.png icon-512.png fonts README.md"
+          APP="index.html sw.js manifest.json icon-192.png icon-512.png fonts README.md darya-mana"
           zip -r dist/baghe-hifz-app.zip $APP audio/alef
           zip -r dist/baghe-hifz-full-offline.zip $APP audio images
           mkdir -p stage/BagheHifz && cp -r $APP audio images windows/* stage/BagheHifz/

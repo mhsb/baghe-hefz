@@ -1,6 +1,6 @@
 /* سرویس‌ورکر باغ حفظ — کار آفلاین
    برای عوض‌کردن نسخهٔ برنامه، عدد VERSION را بالا ببرید. */
-const VERSION = 'v50';
+const VERSION = 'v51';
 const SHELL = 'hifz-shell-' + VERSION;
 const AUDIO = 'hifz-audio-v1';           // نام‌هایی که برنامه برای ذخیرهٔ صدا و تصویر آیه‌ها استفاده می‌کند
 const IMG = 'hifz-img-v1';
@@ -36,6 +36,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  if (url.pathname.startsWith(new URL('darya-mana/', self.registration.scope).pathname)) return;   // دریای معنا سرویس‌ورکر و حافظهٔ خودش را دارد
 
   if (/\/(audio|images)\//.test(url.pathname)) {
     e.respondWith((async () => {

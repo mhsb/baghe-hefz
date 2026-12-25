@@ -108,8 +108,9 @@ def app_tests(b, url):
 
     pg.evaluate("go('')")
     pg.click('.sea-card')
-    pg.wait_for_selector('.toast:has-text("به‌زودی")')
-    check('دریای معنا تا منتشر نشده «به‌زودی» می‌گوید', pg.locator('.sea-card').count() == 1)
+    pg.wait_for_url('**/darya-mana/')
+    check('دکمهٔ دریای معنا پوشهٔ خودش را باز می‌کند', pg.title() == 'دریای معنا')
+    pg.goto(url)
 
     pg.evaluate("go('parents')"); pg.evaluate("S.set.pin = '1234'; gateQ = null; draw()")
     pg.click('[data-act=pinForgot]'); pg.fill('#ans', '1'); pg.click('[data-act=mathGo]')
@@ -137,6 +138,21 @@ def offline_test(b, folder, name):
         check(name, ok); ctx.close()
 
 
+def sea_test(b):
+    with serve(ROOT) as url:
+        ctx = b.new_context(); pg = ctx.new_page(); pg.goto(url)
+        pg.wait_for_function('navigator.serviceWorker.controller !== null', timeout=30000)
+        pg.goto(url + 'darya-mana/')
+        check('سرویس‌ورکر باغ صفحهٔ دریای معنا را نمی‌پوشاند', pg.title() == 'دریای معنا')
+        pg.goto(url)
+        check('بعد از دریا، باغ سالم برمی‌گردد', pg.locator('#nm').count() == 1)
+        ctx.close()
+    ctx = b.new_context(); pg = ctx.new_page(); pg.goto((ROOT / 'index.html').as_uri())
+    pg.evaluate('openSea()'); pg.wait_for_url('**/darya-mana/index.html')
+    check('از پوشه هم دریای معنا باز می‌شود', pg.title() == 'دریای معنا')
+    ctx.close()
+
+
 def main():
     built_is_current()
     with sync_playwright() as p:
@@ -149,6 +165,7 @@ def main():
                 (shutil.copytree if src.is_dir() else shutil.copy)(src, pathlib.Path(d) / f)
             offline_test(b, d, 'نصب آفلاین حتی بدون پوشهٔ صدا')
         offline_test(b, ROOT, 'نصب آفلاین نسخهٔ کامل')
+        sea_test(b)
         b.close()
     sys.exit(1 if check.failed else 0)
 
