@@ -31,7 +31,9 @@ jobs:
         run: |
           python3 -c "import json;open('audio/timings.js','w',encoding='utf8').write('window.HIFZ_TIMINGS='+json.dumps(json.load(open('audio/timings.json',encoding='utf8')))+';')"
       - name: Build app from sources
-        run: python3 tools/alef-src/build.py
+        run: |
+          python3 tools/alef-src/build.py
+          python3 tools/darya-src/build.py
 
       - name: Package
         run: |
